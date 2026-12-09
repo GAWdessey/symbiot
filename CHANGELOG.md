@@ -2,6 +2,13 @@
 
 What each Symbiot release brought, newest first. When Approve bumps the version, it writes that release here from the tasks it approved, worded as release notes by your connected AI (or in the tasks' own words without one), for anyone who installs the app: what changed in it, never whose work it was (no projects, people, accounts, services, run ids or task wording of the person who made it). The app shows the releases newer than yours under "What's new" when it offers an update, and once more after you update.
 
+## 0.94.14 — 2026-12-09
+
+- **A reply you send leaves its box at once**: Home's cards, the Workdesk's questions, a report's and an update's ask box, Marketing's change box and Home's chat empty the moment you send. A redraw while the answer is on its way no longer puts your words back, and a failed send returns them with the reason. Sending typed words while the mic is listening stops the mic.
+- **The agent's reply sits on the question you asked it**: on the Workdesk, the You / Agent exchange shows in that question's own block, under the question and above its options, with "Sending…" or why it failed on a line there. On a Home card, a failed send scrolls so your words and the reason are both in view.
+- **Vault: change a saved password in place**: Edit has a value field (left empty it keeps the saved one; a set of codes can be replaced whole). The unlock box stays in view wherever you scroll, the detail pane and counts follow the search, a shown value on a phone takes the full width with Hide and Copy under it, and an empty vault shows one card with one button.
+- Small fixes to the install test and the Windows nightly check.
+
 ## 0.94.13 — 2026-11-16
 
 - **Home's assistant knows Symbiot-to-Symbiot sync exists**: its context says sync is built, whether this computer is paired and when it last synced, and how to run it (`symbiot sync now`), so "sync my work from the other computer" is run instead of answered with "I have no record sync is built".
