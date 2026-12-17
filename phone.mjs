@@ -630,7 +630,7 @@ function stopRelay() {
 // the phone's prompt back and opened Symbiot on it mid-use (22-23 Oct 2026). A Wi-Fi adb link
 // (`host:port`, `…._adb-tls-connect._tcp`) is never pushed to.
 const adbWifi = (s) => /:\d+$/.test(s) || /\._adb-tls-connect\._tcp$/.test(s);
-const adbRun = (args) => execFileSync("adb", args, { encoding: "utf8", timeout: 8000, stdio: ["ignore", "pipe", "ignore"] });
+const adbRun = (args) => execFileSync(process.env.SYMBIOT_ADB_BIN || "adb", args, { encoding: "utf8", timeout: 8000, stdio: ["ignore", "pipe", "ignore"] });
 function adbLink({ run = adbRun, has = () => hasCmd("adb"), now = Date.now() } = {}) {
   const l = linkCfg(), p = pairing;
   if (p && now > p.until) { linkState({ now }); return []; } // (ran out: said once, usbMissed)

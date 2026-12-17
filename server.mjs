@@ -62,6 +62,7 @@ import { trays, trayMedia, setBlur, addBlur, removeBlur, setReviewed, renderCapt
 import { captureProduct, captureProducts } from "./capture.mjs";
 import { listReports, readReport, reportImage, markAllRead, phoneReports, phoneReport, phoneReportNeedsText, withNeeds, openJobs } from "./reports.mjs";
 import { heardCode, setCodeRelay, computerCopy, pcReportText, relaunchEnv, phoneState, setPhoneLink, startPhoneLink, freePhonePort, usePhonePort, newCode, unpairPhone, setRelay, findComputers, pairComputer, forgetComputer, pollComputer, queueChange, dismissNote, setPhoneApprove, startPhone } from "./phone.mjs";
+import { installer as phoneInstaller } from "./phoneinstall.mjs";
 import { knowledgeState, addKnowledgeFolder, removeKnowledgeFolder, indexKnowledge, knowledgeTick, searchKnowledge } from "./knowledge.mjs";
 import { runChecks, checksState, markClashesSeen } from "./checks.mjs";
 import { triageStats } from "./triage.mjs";
@@ -842,6 +843,18 @@ async function startApp({ bin, since = 7, all = false, c = PLAIN_COLOURS } = {})
       if (u.pathname === "/api/phone/free" && req.method === "POST") return json(res, await freePhonePort());
       if (u.pathname === "/api/phone/port" && req.method === "POST") { const b = await readBody(req); return json(res, await usePhonePort(b.port)); }
       if (u.pathname === "/api/phone/code" && req.method === "POST") { await startPhoneLink(); return json(res, newCode({ usb: true })); } // a port that was taken may be free now; the user pressed it, so a cable's phone gets it too
+      // Put Symbiot on your phone (phoneinstall.mjs): on the computer only, each step a press of the user's here
+      if (u.pathname.startsWith("/api/phone/install")) {
+        if (phoneState().role !== "computer") return json(res, { error: "Only Symbiot on your computer puts Symbiot on a phone." });
+        const b = req.method === "POST" ? await readBody(req) : {}, I = phoneInstaller;
+        if (u.pathname === "/api/phone/install/state") return json(res, await I.state());
+        if (u.pathname === "/api/phone/install" && req.method === "POST") return json(res, await I.install(b.serial, { remove: b.remove === true }));
+        if (u.pathname === "/api/phone/install/pair" && req.method === "POST") return json(res, await I.pair(b.address, b.code));
+        if (u.pathname === "/api/phone/install/cancel" && req.method === "POST") return json(res, await I.cancel());
+        if (u.pathname === "/api/phone/install/recheck" && req.method === "POST") return json(res, await I.recheck(b.serial));
+        if (u.pathname === "/api/phone/install/open" && req.method === "POST") { await startPhoneLink(); return json(res, await I.open(b.serial)); }
+        if (u.pathname === "/api/phone/install/done" && req.method === "POST") return json(res, await I.finish());
+      }
       if (u.pathname === "/api/phone/unpair" && req.method === "POST") { const b = await readBody(req); return json(res, unpairPhone(String(b.id || ""))); }
       if (u.pathname === "/api/phone/relay" && req.method === "POST") { const b = await readBody(req); return json(res, setRelay(b.on === true)); }
       if (u.pathname === "/api/phone/pair" && req.method === "POST") { const b = await readBody(req); return json(res, await pairComputer(b.address, b.code, { link: String(b.link || "") })); }

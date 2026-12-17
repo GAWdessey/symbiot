@@ -1411,6 +1411,26 @@ body.lq-light #lqaway .aws b{color:#9A5200}
 .pqr .qrtxt{flex:1;min-width:190px;font-size:13.5px;line-height:1.55;color:var(--text)}
 .pqr .qrtxt .muted{display:block;margin-top:6px;font-size:12.5px}
 .pqr .code{letter-spacing:3px;margin-right:-3px;white-space:nowrap}
+/* Put Symbiot on your phone: three steps above Pair a phone (phoneinstall.mjs) */
+.pinst{margin:12px 0 16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--ink2);font-size:14px;line-height:1.5;color:var(--text)}
+.pinst p{margin:8px 0}.pinst .row{margin-top:8px;gap:8px;flex-wrap:wrap}
+.pihead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pihead h4{margin:0;font-size:15px;font-weight:600;color:var(--bone)}
+.pisteps{display:flex;gap:24px;margin:12px 0 0;padding:0 0 12px;list-style:none;border-bottom:1px solid var(--line);font-size:13px;color:var(--faint)}
+.pisteps li{display:flex;align-items:center;gap:4px}.pisteps li.cur{color:var(--bone);font-weight:600}.pisteps li.done{color:var(--text)}
+.pisteps .pim{width:16px;text-align:center}.pisteps li.done .pim,.pisteps li.cur .pim{color:var(--green)}
+.pibody{padding-top:4px}.pibody .err{font-size:14px}
+.pist{color:var(--bone)}.pifound{color:var(--bone)}
+.piwifi input{flex:1 1 200px;min-height:40px}.piwifi #picode{flex:0 0 96px}
+.pihint{font-size:13px}
+.pinote{margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;background:rgba(242,165,65,.08);font-size:13.5px;color:var(--bone)}
+.pinote.ok{border-left-color:var(--green);background:var(--green-dim);color:var(--bone)}
+.pilink{margin:4px 0 0;padding:4px 0;border:0;background:none;color:var(--green);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.pilink:focus-visible,.pidanger:focus-visible,.pinst button:focus-visible,.pinst input:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.pidanger{min-height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--amber);background:var(--amber);color:#0A0B0D;font:600 13.5px var(--sans);cursor:pointer}
+.pihow{margin:8px 0 0;padding-left:20px;font-size:13.5px}.pihow li{margin:4px 0}
+.pinst.pidone{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 16px}.pinst.pidone p{margin:0}
+@media (max-width:560px){.pisteps{flex-direction:column;gap:4px}.pinst .row .pimain{flex:1 1 100%;width:100%;min-height:44px}.piwifi input,.piwifi #picode{flex:1 1 100%}.pinst button{min-height:40px}}
 #pcline{font-size:13.5px;line-height:1.5;color:var(--faint);margin:2px 0 8px}
 #pcline b{color:var(--amber);font-weight:600}
 .pcwait{font-size:11px;color:var(--amber);white-space:nowrap}
