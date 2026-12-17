@@ -356,6 +356,13 @@ const calls = [
   ["/api/phone/codes", "POST"],     // no site -> refused, nothing switched on
   ["/api/phone/note", "POST"],      // no copy -> nothing changes
   ["/api/phone/forget", "POST"],
+  ["/api/phone/install/state", "GET"], // Put Symbiot on your phone: the phones on adb (none, or no adb here) and the newest build
+  ["/api/phone/install", "POST"],   // no serial -> "isn't on this computer", nothing downloaded or installed
+  ["/api/phone/install/pair", "POST"],    // no address -> refused before adb is asked
+  ["/api/phone/install/cancel", "POST"],  // nothing downloading -> nothing changes
+  ["/api/phone/install/recheck", "POST"], // reads only
+  ["/api/phone/install/open", "POST"],    // the link off -> a code in memory, nothing sent to a phone
+  ["/api/phone/install/done", "POST"],    // the block hidden until a newer build
   ["/api/secrets", "GET"],          // saved secret names for Settings (isolated HOME -> none; never values)
   ["/api/secrets/delete", "POST"],  // no name -> "No secret called", nothing removed
   ["/api/vault", "POST"],           // the Vault page: names only (isolated HOME -> none), locked, no PIN set

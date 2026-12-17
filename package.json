@@ -60,6 +60,7 @@
     "evidence.mjs",
     "work.mjs",
     "phone.mjs",
+    "phoneinstall.mjs",
     "desktop.mjs",
     "handback.mjs",
     "knowledge.mjs",
