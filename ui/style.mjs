@@ -156,6 +156,7 @@ body.lq-light #quit{border-color:rgba(20,30,45,.16);background:rgba(255,255,255,
 /* the AI, the agent: no status while they work; only when one's missing, and then it's urgent */
 .status.urgent{color:var(--amber);font-weight:600;cursor:pointer}
 .status.hidden{display:none}
+.status.checking{cursor:default} /* muted (the plain .status colour): Claude's sign-in check has no clear answer yet, nothing to connect */
 .lqd.lqblob.urgent{border-color:rgba(229,72,77,.7)}
 .lqd.lqblob.urgent .lt span::before{content:'';display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#E5484D;vertical-align:middle}
 .lqd.lq-proj.lq-parked{opacity:.62}

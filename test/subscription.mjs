@@ -32,7 +32,7 @@ process.env.SYMBIOT_CLAUDE_CMD = fake;
 const setCfg = (c) => writeFileSync(join(CFG, "config.json"), JSON.stringify(c));
 
 try {
-  const { resolveProvider, write, connectProvider, claudeState, PROVIDERS } = await import("../ai.mjs");
+  const { resolveProvider, write, connectProvider, claudeState, claudeChecking, PROVIDERS } = await import("../ai.mjs");
 
   console.log("WHICH AI — the subscription first, with no choice saved");
   process.env.SIGNED = "1"; setCfg({});
@@ -56,12 +56,15 @@ try {
   ok("…and it's asked again within 15 s, not kept 5 minutes", Date.now() - s.at > 300000 - 16000, Date.now() - s.at);
   const fresh = await import("../ai.mjs?boot"); s = fresh.claudeState(true);
   ok("…the very first check after a boot comes back empty: unsure, asked again soon (not 'not signed in' for 5 minutes)", s.unsure === true && !s.signedIn, s);
+  ok("…and while it's unsure the screen is told 'checking', not 'No AI connected'", fresh.claudeChecking() === true && !fresh.resolveProvider());
   process.env.AUTH = ""; s = fresh.claudeState(true);
   ok("…and the next one that answers says signed in", s.signedIn && !s.unsure, s);
+  ok("…and is no longer 'checking'", fresh.claudeChecking() === false);
   process.env.AUTH = "notice"; s = claudeState(true);
   ok("an update notice printed around its answer: still read as signed in", s.signedIn && !s.unsure, s);
   process.env.SIGNED = "0"; s = claudeState(true);
   ok("…and a clear 'not signed in' is still not signed in", !s.signedIn && !s.unsure, s);
+  ok("…and that's 'No AI connected', not 'checking'", claudeChecking() === false);
   delete process.env.AUTH;
 
   console.log("ANSWERING — Claude Code, headless, on the subscription");

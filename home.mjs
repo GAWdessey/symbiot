@@ -40,7 +40,7 @@ import { overridesUpdates } from "./overrides.mjs";
 import { moneyNote, splitNeeds, applyText, loadCardText, blankAsk, blankText } from "./needs.mjs";
 import { converse, actIn, actNow, taskIn, loadMind, dayMark } from "./mind.mjs";
 import { repoPathMap, laneMap, reposState, scanRoots } from "./scan.mjs";
-import { resolveProvider, PROVIDERS, claudeState } from "./ai.mjs";
+import { resolveProvider, PROVIDERS, claudeState, claudeChecking } from "./ai.mjs";
 import { reportsNews, listReports, readReport, findReport, decide, markIdeas, sweepSuperseded, phoneReports } from "./reports.mjs";
 import { awaitingState, inboxSight } from "./handback.mjs";
 import { newClashes } from "./checks.mjs";
@@ -516,7 +516,9 @@ function homeState({ now = Date.now(), fresh = false, deps = {}, tick = false } 
   // only when it's missing, and then first (urgent): nothing works without it.
   // First run: what only a new user can do before the rest means anything.
   // (the Android app asks for none of this: the agents run on the computer it pairs with)
-  if (!PHONE && !connected()) you.push({ kind: "setup", id: "setup:ai", urgent: true, title: "Connect an AI", sub: "Symbiot can't work without one: your Claude subscription (sign in to Claude Code), a key, or a free local model", shape: "settings", focus: "ai" });
+  const checking = deps.checking || (deps.connected ? () => false : () => { try { return claudeChecking(); } catch { return false; } }); // a stubbed connected() decides alone
+  // while Claude's sign-in check has no clear answer yet (right after a boot) there's no card: it isn't signed out, and the next check (15 s) says which
+  if (!PHONE && !connected() && !checking()) you.push({ kind: "setup", id: "setup:ai", urgent: true, title: "Connect an AI", sub: "Symbiot can't work without one: your Claude subscription (sign in to Claude Code), a key, or a free local model", shape: "settings", focus: "ai" });
   const gone = PHONE ? "" : agentGone(); if (gone) you.push({ kind: "setup", id: "setup:agent", urgent: true, title: "Your agent is unavailable", sub: `${gone} isn't on this computer any more, so no task can start`, shape: "settings", focus: "agent" });
   for (const c of PHONE ? [] : signedOut()) you.push({ kind: "setup", id: "setup:conn:" + c.id, urgent: true, title: `Reconnect ${c.name}`, sub: `its Claude connector is signed out, so agent runs can't use ${c.name}`, shape: "settings", focus: "agent" });
   { let d = null; try { d = PHONE ? null : claudePause(); } catch {} if (d) you.push({ kind: "setup", id: "setup:claude", urgent: true, title: d.kind === "auth" ? "Sign in to Claude again" : "Runs are paused: Claude is out", sub: d.note.replace(/^Not started: /, ""), shape: "settings", focus: "ai" }); } // one card, not a red run per lane (agents.mjs claudePause)
