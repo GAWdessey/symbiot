@@ -20,7 +20,7 @@ const ok = (n, c, got) => { if (c) { pass++; console.log("  ✓ " + n); } else {
 const fake = join(HOME, "fake-claude"), calls = join(HOME, "calls.json");
 writeFileSync(fake, `#!/usr/bin/env node
 const fs = require("fs"), a = process.argv.slice(2);
-if (a[0] === "auth") { console.log(JSON.stringify({ loggedIn: process.env.SIGNED === "1", authMethod: "claude.ai" })); process.exit(0); }
+if (a[0] === "auth") { if (process.env.AUTH === "junk") { console.log("Error: still starting"); process.exit(1); } const j = JSON.stringify({ loggedIn: process.env.SIGNED === "1", authMethod: "claude.ai" }, null, 2); console.log(process.env.AUTH === "notice" ? "Update available: 9.9.9\\n" + j + "\\nRun claude update" : j); process.exit(0); }
 let stdin = ""; process.stdin.on("data", (d) => stdin += d).on("end", () => {
   const fi = a.indexOf("--system-prompt-file"), sys = fi >= 0 ? fs.readFileSync(a[fi + 1], "utf8") : (a.indexOf("--system-prompt") >= 0 ? a[a.indexOf("--system-prompt") + 1] : null);
   fs.writeFileSync(${JSON.stringify(calls)}, JSON.stringify({ args: a, stdin, cwd: process.cwd(), sys }));
@@ -48,6 +48,21 @@ try {
   setCfg({}); claudeState(true);
   ok("…and with nothing at all: not connected (Home's Connect an AI)", resolveProvider() === null, resolveProvider());
   ok("it's first in the list of AIs", Object.keys(PROVIDERS)[0] === "claude" && PROVIDERS.claude.sub === true, Object.keys(PROVIDERS));
+
+  console.log("A CHECK THAT ISN'T AN ANSWER — right after a boot (9 Nov and 9 Dec 2026)");
+  process.env.SIGNED = "1"; setCfg({}); claudeState(true);
+  process.env.AUTH = "junk"; let s = claudeState(true);
+  ok("signed in, then a check that timed out or printed no answer: still signed in, still connected", s.signedIn && !s.unsure && resolveProvider() && resolveProvider().provider === "claude", s);
+  ok("…and it's asked again within 15 s, not kept 5 minutes", Date.now() - s.at > 300000 - 16000, Date.now() - s.at);
+  const fresh = await import("../ai.mjs?boot"); s = fresh.claudeState(true);
+  ok("…the very first check after a boot comes back empty: unsure, asked again soon (not 'not signed in' for 5 minutes)", s.unsure === true && !s.signedIn, s);
+  process.env.AUTH = ""; s = fresh.claudeState(true);
+  ok("…and the next one that answers says signed in", s.signedIn && !s.unsure, s);
+  process.env.AUTH = "notice"; s = claudeState(true);
+  ok("an update notice printed around its answer: still read as signed in", s.signedIn && !s.unsure, s);
+  process.env.SIGNED = "0"; s = claudeState(true);
+  ok("…and a clear 'not signed in' is still not signed in", !s.signedIn && !s.unsure, s);
+  delete process.env.AUTH;
 
   console.log("ANSWERING — Claude Code, headless, on the subscription");
   process.env.SIGNED = "1"; setCfg({}); claudeState(true);
