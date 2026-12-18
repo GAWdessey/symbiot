@@ -62,19 +62,26 @@ function claudeSpawn(args, opts = {}, sync = false) {
   const c = claudeCommand(), run = sync ? spawnSync : spawn;
   return c.shell ? run([c.file, ...args].map(winQuote).join(" "), [], { ...opts, shell: true, windowsHide: true }) : run(c.file, args, { ...opts, windowsHide: true });
 }
+// A clear answer is kept 5 minutes. One that wasn't an answer (`claude auth status` timed
+// out, crashed or printed no JSON) is no news: the last clear answer stands, and with none
+// yet it's asked again in 15 s. Right after a boot the check ran out of its 8 s while the
+// computer was still starting, the "not signed in" it read was kept 5 minutes, and Symbiot
+// said "No AI connected" and started nothing (9 Nov and 9 Dec 2026, 12 s after boot).
+const CLAUDE_KEEP = 300000, CLAUDE_RETRY = 15000;
 let CLAUDE_SEEN = null;
 function claudeState(fresh = false) {
-  if (!fresh && CLAUDE_SEEN && Date.now() - CLAUDE_SEEN.at < 300000) return CLAUDE_SEEN;
-  let installed = !!process.env.SYMBIOT_CLAUDE_CMD || hasCmd("claude"), signedIn = false;
+  if (!fresh && CLAUDE_SEEN && Date.now() - CLAUDE_SEEN.at < (CLAUDE_SEEN.unsure ? CLAUDE_RETRY : CLAUDE_KEEP)) return CLAUDE_SEEN;
+  let installed = !!process.env.SYMBIOT_CLAUDE_CMD || hasCmd("claude"), signedIn = false, unsure = false;
   if (installed) {
     try {
       // from home: Claude Code refuses to run in a folder that has since been deleted
       const r = claudeSpawn(["auth", "status"], { cwd: homedir(), encoding: "utf8", timeout: 8000, env: process.env }, true);
       if (r.error && r.error.code === "ENOENT") installed = false;
-      else { const j = JSON.parse(String(r.stdout || "").trim() || "{}"); signedIn = !!j.loggedIn && j.authMethod !== "apiKey"; }
-    } catch {}
+      else { const o = String(r.stdout || ""), j = JSON.parse(o.slice(o.indexOf("{"), o.lastIndexOf("}") + 1) || "?"); signedIn = !!j.loggedIn && j.authMethod !== "apiKey"; } // the JSON alone: an update notice around it is no reason to read "signed out"
+    } catch { unsure = true; }
   }
-  CLAUDE_SEEN = { installed, signedIn, at: Date.now() };
+  if (unsure && CLAUDE_SEEN && !CLAUDE_SEEN.unsure) CLAUDE_SEEN = { ...CLAUDE_SEEN, at: Date.now() - CLAUDE_KEEP + CLAUDE_RETRY };
+  else CLAUDE_SEEN = { installed, signedIn, at: Date.now(), ...(unsure ? { unsure: true } : {}) };
   return CLAUDE_SEEN;
 }
 const claudeReady = (fresh) => claudeState(fresh).signedIn;
