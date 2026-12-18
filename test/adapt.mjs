@@ -286,6 +286,8 @@ try {
   }
   ok("…not when another inbox (or Email) still sees it", !homeState({ fresh: true, deps: { ...deps, waits: () => wait, seesInbox: () => ({ sees: true, signedOut: ["Gmail"] }) } }).you.some((y) => y.id === "setup:inbox"), "");
   ok("no AI: urgent, first, saying Symbiot can't work without one", first.you[0].id === "setup:ai" && first.you[0].urgent && /can't work without one/.test(first.you[0].sub), first.you[0]);
+  { const ck = homeState({ fresh: true, deps: { ...deps, pending: () => [], agents: () => [], connected: () => false, checking: () => true } });
+    ok("right after a boot, Claude's sign-in check not answered yet: no 'Connect an AI' card (it isn't signed out)", !ck.you.some((y) => y.id === "setup:ai"), ck.you.map((y) => y.id)); }
   const down = homeState({ fresh: true, deps: { ...deps, agentGone: () => "claude", signedOut: () => [{ id: "gmail", name: "Gmail", connector: "claude.ai Gmail", ready: false }] } });
   const ag = down.you.find((y) => y.id === "setup:agent"), gm = down.you.find((y) => y.id === "setup:conn:gmail");
   ok("the agent gone from this computer: an urgent ask to reconnect it, opening its part of Settings", ag && ag.urgent && /claude isn't on this computer/.test(ag.sub) && ag.focus === "agent", ag);

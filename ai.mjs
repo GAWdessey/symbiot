@@ -85,6 +85,9 @@ function claudeState(fresh = false) {
   return CLAUDE_SEEN;
 }
 const claudeReady = (fresh) => claudeState(fresh).signedIn;
+// Claude's sign-in check hasn't given a clear answer yet (right after a boot): the screen says
+// "Checking your Claude sign-in…", not "No AI connected", until it does (asked again in 15 s).
+const claudeChecking = () => { const s = claudeState(); return !!(s.installed && s.unsure); };
 // What to do when it isn't: one line, for the CLI and the app.
 function claudeHelp(st = claudeState()) {
   return st.installed ? "Claude Code is installed but not signed in: run  claude  once in a terminal and sign in with your Claude account, then try again."
@@ -433,4 +436,4 @@ async function connectProvider(b) {
   return saveConfig(cfg) ? { ok: true, message: `Connected: ${PROVIDERS[provider].label} · ${model}` } : { ok: false, message: "Couldn't write the config file." };
 }
 
-export { localReady, routeFor, KIND_CHECK, MODELS, modelTrouble, modelCheck, PROVIDERS, AI_UI, aboveFloor, NO_CHAT_MODEL, NOT_CONNECTED, textOf, resolveProvider, write, validate, connectProvider, detectHardware, recommendModels, hasOllama, ollamaInstall, ensureOllama, useOllamaModel , claudeState, claudeReady, claudeHelp , claudeCommand , claudeSpawn };
+export { localReady, routeFor, KIND_CHECK, MODELS, modelTrouble, modelCheck, PROVIDERS, AI_UI, aboveFloor, NO_CHAT_MODEL, NOT_CONNECTED, textOf, resolveProvider, write, validate, connectProvider, detectHardware, recommendModels, hasOllama, ollamaInstall, ensureOllama, useOllamaModel , claudeState, claudeReady, claudeChecking, claudeHelp , claudeCommand , claudeSpawn };

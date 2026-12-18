@@ -180,9 +180,11 @@ function firstTab(){api('/api/watch/board').then(function(b){var own=((b&&b.card
 // connected, as an urgent line that opens its part of Settings. Home has it out
 // front too, with the agent and the connectors runs use (home.mjs).
 var SUBLINE='';
-function refresh(){api('/api/status').then(function(s){if(s&&s.connected&&s.provider){var pv=$('provider');if(pv&&!pv.getAttribute('data-touched')){pv.value=s.provider;SUBLINE=s.provider==='claude'?'Connected: '+s.line+'. No key needed.':'';syncP();}}var st=$('status');if(!st)return;st.classList.toggle('hidden',!!s.connected);st.classList.toggle('urgent',!s.connected);st.textContent=s.connected?'':"No AI connected: Symbiot can't work. Connect one \\u203a";});}
+function refresh(){api('/api/status').then(function(s){if(s&&s.connected&&s.provider){var pv=$('provider');if(pv&&!pv.getAttribute('data-touched')){pv.value=s.provider;SUBLINE=s.provider==='claude'?'Connected: '+s.line+'. No key needed.':'';syncP();}}var st=$('status');if(!st)return;var ck=!s.connected&&!!s.checking;st.classList.toggle('hidden',!!s.connected);st.classList.toggle('urgent',!s.connected&&!ck);st.classList.toggle('checking',ck);st.textContent=s.connected?'':ck?'Checking your Claude sign-in\\u2026':"No AI connected: Symbiot can't work. Connect one \\u203a";if(!s.connected)refreshAgain();}).catch(function(){refreshAgain();});}
+// not connected (or still checking, right after a boot): asked again every 15 s, so the line clears by itself once Claude answers, without a reload
+var refreshT=null;function refreshAgain(){if(refreshT)return;refreshT=setTimeout(function(){refreshT=null;refresh();},15000);}
 // the status opens Settings: on a phone its tab is scrolled out of sight
-$('status').addEventListener('click',function(){var b=document.body;if(b&&b.classList&&b.classList.contains('lq-liquid')&&typeof lqFocus==='function'){lqFocus({kind:'setup',focus:'ai'});return;}setTab('settings');var t=document.querySelector('.tab[data-tab=settings]');if(t&&t.scrollIntoView)t.scrollIntoView({block:'nearest',inline:'nearest'});});
+$('status').addEventListener('click',function(){if(this.classList&&this.classList.contains('checking'))return;var b=document.body;if(b&&b.classList&&b.classList.contains('lq-liquid')&&typeof lqFocus==='function'){lqFocus({kind:'setup',focus:'ai'});return;}setTab('settings');var t=document.querySelector('.tab[data-tab=settings]');if(t&&t.scrollIntoView)t.scrollIntoView({block:'nearest',inline:'nearest'});});
 // Where you are: the section you opened, named at the top of its panel (and the
 // tab lit, without the liquid); a project's own name when Tasks shows only its
 // tasks, with Park (lqParkBtn). The work scene says which it is too.
