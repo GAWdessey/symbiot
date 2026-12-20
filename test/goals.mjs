@@ -132,7 +132,8 @@ try {
     J.saveJobs([...J.loadJobs(), { ...rec("sq1", a0 + 1000, { state: "paused" }), path: pq }]);
     ok("a paused run whose folder has no open items left: ended", G.rollUp({ ...G.goalById(gq.key) }, { ...base(), jobs: J.loadJobs() }).state === "ended");
     writeFileSync(join(pq, ".symbiot", "TASKS.md"), "- [~] Tidy the mailbox rules\n");
-    ok("…one with an item still open is not", G.rollUp({ ...G.goalById(gq.key) }, { ...base(), jobs: J.loadJobs() }).state === "running");
+    { const r = G.rollUp({ ...G.goalById(gq.key) }, { ...base(), jobs: J.loadJobs() }); ok("…one with an item still open is not, and with nothing running there it waits on its next run, never \"running\" (a demo-agent goal, 37 days, 20 Dec 2026)", r.state === "waiting" && r.waitingOn === "its next run" && /parked as waiting/.test(r.what), r); }
+    ok("…while a run is live in its folder, it's running", G.rollUp({ ...G.goalById(gq.key) }, { ...base({ running: (p) => p === pq }), jobs: J.loadJobs() }).state === "running");
 
     // a paused run with a later one there that ended waiting: the later one carried it on (6 Nov 2026:
     // run:35f7ec08, paused 30 Oct, held five symbiot goals "running" with no agent on them for days)
@@ -140,7 +141,7 @@ try {
     mkdirSync(join(pz, ".symbiot"), { recursive: true }); writeFileSync(join(pz, ".symbiot", "TASKS.md"), "- [~] Back up the notes (waits on ops)\n");
     const gz = G.openGoal("Back up the notes", { child: "run:sz1", path: pz, now: a0 });
     J.saveJobs([...J.loadJobs(), { ...rec("sz1", a0 + 1000, { state: "paused" }), path: pz }]);
-    ok("a paused run that's the folder's newest, item still open: still going", G.rollUp({ ...G.goalById(gz.key) }, { ...base(), jobs: J.loadJobs() }).state === "running");
+    ok("a paused run that's the folder's newest, item still open, nothing running: waiting on its next run", G.rollUp({ ...G.goalById(gz.key) }, { ...base(), jobs: J.loadJobs() }).waitingOn === "its next run");
     J.saveJobs([...J.loadJobs(), { ...rec("sz2", a0 + 2000, { state: "waiting", waitingOn: "lane", what: "ops installing the timer" }), path: pz }]);
     const rz = G.rollUp({ ...G.goalById(gz.key), children: ["run:sz1", "run:sz2"] }, { ...base(), jobs: J.loadJobs() });
     ok("…with a later run there that ended waiting on a lane: the paused one is taken over, and the goal waits on that lane", rz.kids.find((c) => c.key === "run:sz1").state === "ended" && rz.state === "waiting" && rz.waitingOn === "lane", rz);
@@ -156,7 +157,11 @@ try {
     ok("a paused run that handed what was left to a lane: not at work, the goal waits on that lane", rh.kids.find((c) => c.key === "run:sh1").state === "ended" && rh.state === "waiting" && rh.waitingOn === "lane", rh);
     const rs = G.rollUp({ ...G.goalById(gh.key), children: ["run:sh1", "handoff:h7ea05"] }, { ...base(), ledger: { handoffs: [{ ...hand, status: "stopped", reportedAt: a0 + 90e3, result: "stopped without ticking it" }] }, jobs: J.loadJobs() });
     ok("…and once that lane stopped without doing it, the goal has ended, so what's left is picked up again", rs.state === "ended", rs);
-    ok("…a paused run with no handover out of its folder is still going", G.rollUp({ ...G.goalById(gh.key), children: ["run:sh1"] }, { ...base(), jobs: J.loadJobs() }).state === "running");
+    ok("…a paused run with no handover out of its folder isn't ended: it waits on its next run", G.rollUp({ ...G.goalById(gh.key), children: ["run:sh1"] }, { ...base(), jobs: J.loadJobs() }).waitingOn === "its next run");
+    // a run record left "waiting" with no blocker named (its [~] item parked): waiting, not ended-and-stored-as-running
+    J.saveJobs([...J.loadJobs(), { ...rec("sh9", a0 + 5000, { state: "waiting", waitingOn: "", what: "add the demo agent" }), path: join(CFG, "drafts", "act-a7ea0009") }]);
+    { const r = G.rollUp({ ...G.goalById(gh.key), children: ["run:sh9"] }, { ...base(), jobs: J.loadJobs() }); ok("a run waiting with no blocker named: the goal waits on its next run, saying on what", r.state === "waiting" && r.waitingOn === "its next run" && /add the demo agent/.test(r.what), r); }
+    ok("a goal with no parts and nothing running: waiting, not \"running\"", G.rollUp({ ...G.goalById(gh.key), children: [], paths: [] }, { ...base(), jobs: J.loadJobs() }).state === "waiting");
 
     // from 0.94.1 a run's end marks them itself
     const pr = join(CFG, "drafts", "act-a7ea0003");
@@ -255,6 +260,8 @@ try {
   const leftAsks = [];
   const didT = await G.goalsTick({ ...base(), jobs: J.loadJobs(), write: ai({ met: false, done: [], verified: "", left: "the fix isn't on main" }), ops: (req) => { leftAsks.push(req); return { job: "left" + leftAsks.length }; }, parked: () => [join(HOME, "work", "lane1")] });
   ok("…two at most per tick", leftAsks.length === 2 && didT.filter((d) => d.whatsLeft).length === 2, [leftAsks.length, didT]);
+  { const st = endedG.slice(1).map((x) => G.goalById(x.key)), left = st.find((x) => !(x.leftTries > 0)), started = st.filter((x) => x.leftTries > 0);
+    ok("…the one left for next tick waits on the done-check, not \"running\"; the two given a run are running", left && left.state === "waiting" && left.waitingOn === "the done-check" && started.length === 2 && started.every((x) => x.state === "running"), st.map((x) => [x.state, x.waitingOn, x.leftTries])); }
   const gP = G.goalById(endedG[0].key);
   ok("…and a goal in a paused lane waits on it, with no run started there", gP.state === "waiting" && gP.waitingOn === "paused lane" && !(gP.leftTries > 0) && !leftAsks.some((r) => /number 1\b/.test(r)), gP);
   console.log("GOALS — a goal still going in a paused lane, with no agent live there, is parked, not running now (12 Nov 2026)");
