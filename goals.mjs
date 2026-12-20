@@ -37,7 +37,10 @@ import { isDone, decidedBy } from "./asksdone.mjs";
 
 const DAY = 86400e3, H = 3600e3, DEAD_RUN = 3 * H; // runs that hang are stopped after 45 minutes (agents.mjs runsTick)
 const GOALS_DIR = join(CONFIG_DIR, "drafts"); // a goal's breakdown is a report in a folder of its own there (act-<id>)
-const ELSEWHERE = "another computer"; // a task whose lane is only on the other machine (laneids.mjs otherMachine): it runs there, and its wait isn't a stall
+const ELSEWHERE = "another computer";
+// a run that stopped with its item parked as waiting and nothing running there: it's waiting for the next
+// run to carry it on, not "running" (a goal to add a demo agent read "running" for 37 days, 20 Dec 2026)
+const NEXT_RUN = "its next run", DONE_CHECK = "the done-check"; // a task whose lane is only on the other machine (laneids.mjs otherMachine): it runs there, and its wait isn't a stall
 const LEFT_PER_TICK = 2; // "what's left" runs one tick starts at most
 const STALL_AFTER = DAY, NUDGE_AFTER = DAY, SURFACE_AFTER = 3 * DAY, WAIT_OLD = 7 * DAY, LEFT_TRIES = 1;
 const CARDS_FILE = join(CONFIG_DIR, "goal-cards.json"); // the old-wait cards' "keep waiting" (an email wait isn't a goal)
@@ -248,7 +251,7 @@ function childState(key, ctx) {
       return { state: "waiting", waitingOn: j.waitingOn, what: j.what, path: j.path, at: j.changed, summary: j.summary, ...(job ? { task: job } : {}), ...(j.bare ? { bare: true } : {}) };
     }
     if (j.state === "review") return { state: "waiting", waitingOn: "user", what: "its changes wait for Approve", path: j.path, at: j.changed, summary: j.summary };
-    if (j.state === "paused") return { state: "active", path: j.path, summary: j.summary };
+    if (j.state === "paused") return { state: "waiting", waitingOn: NEXT_RUN, what: clip(`its item is parked as waiting${j.what ? `: ${j.what}` : j.note ? ` (${j.note})` : ""}`, 200), path: j.path, at: j.changed, summary: j.summary };
     if (ENDED.has(j.state) || j.state === "approved" || j.state === "merged") return { state: "ended", ok: j.state !== "failed", path: j.path, at: j.changed, summary: j.summary || j.note || "" };
     return { state: "active", path: j.path };
   }
@@ -326,8 +329,10 @@ function rollUp(g, ctx) {
   const u = first((c) => c.state === "waiting" && c.waitingOn === "user");
   if (u) return { state: "waiting", waitingOn: "user", what: clip(u.what, 200), since: u.at || 0, kids };
   if (first((c) => c.state === "active")) return { state: "running", waitingOn: "", what: "", kids };
-  for (const on of ["lane", "third party", "time", ELSEWHERE]) { const c = first((x) => x.state === "waiting" && x.waitingOn === on); if (c) return { state: "waiting", waitingOn: on, what: clip(c.what, 200), since: c.at || 0, kids }; }
-  if (!kids.length) return { state: "running", waitingOn: "", what: "", kids };
+  for (const on of ["lane", "third party", "time", ELSEWHERE, NEXT_RUN]) { const c = first((x) => x.state === "waiting" && x.waitingOn === on); if (c) return { state: "waiting", waitingOn: on, what: clip(c.what, 200), since: c.at || 0, kids }; }
+  // a run record left waiting with no blocker named: its item is parked, nothing runs it. Read as "ended", it was stored as "running"
+  { const c = first((x) => x.state === "waiting"); if (c) return { state: "waiting", waitingOn: NEXT_RUN, what: clip(`its item is parked as waiting${c.what ? `: ${c.what}` : ""}`, 200), since: c.at || 0, kids }; }
+  if (!kids.length) return (g.paths || []).some((p) => { try { return ctx.running(p); } catch { return false; } }) ? { state: "running", waitingOn: "", what: "", kids } : { state: "waiting", waitingOn: NEXT_RUN, what: "nothing has started on it yet", kids };
   return { state: "ended", waitingOn: "", what: "", kids };
 }
 
@@ -403,10 +408,11 @@ async function goalsTick(deps = {}, { now = Date.now() } = {}) {
     const r = rollUp(g, ctx);
     // its lane is paused and no agent of it is in the live list: parked, not "running now" (12 Nov 2026: a brokerly goal
     // read "running now" for days while brokerly was paused and nothing ran)
-    if (r.state === "running" && parked(g) && !(g.paths || []).some((p) => { try { return ctx.running(p); } catch { return false; } })) { r.state = "waiting"; r.waitingOn = "paused lane"; r.what = "its lane is paused: nothing more is run on it until it's turned back on"; }
+    if ((r.state === "running" || (r.state === "waiting" && r.waitingOn === NEXT_RUN)) && parked(g) && !(g.paths || []).some((p) => { try { return ctx.running(p); } catch { return false; } })) { r.state = "waiting"; r.waitingOn = "paused lane"; r.what = "its lane is paused: nothing more is run on it until it's turned back on"; }
     const sig = `${r.state}|${r.waitingOn}|${r.what}|${g.children.length}|${r.kids.filter((c) => c.state === "ended").length}`;
     if (sig !== g.sig) { g.sig = sig; g.moved = now; if (g.card && g.card.kind === "stalled") g.card = null; }
-    g.state = r.state === "ended" ? "running" : r.state; g.waitingOn = r.waitingOn; g.what = r.what;
+    // all its parts ended: it waits for the done-check (or its retry), it isn't "running"
+    if (r.state === "ended") { g.state = "waiting"; g.waitingOn = DONE_CHECK; g.what = "its parts have ended: it's checked against what was asked"; } else { g.state = r.state; g.waitingOn = r.waitingOn; g.what = r.what; }
     if (r.state === "waiting") g.since = g.since && g.sinceOn === r.waitingOn ? g.since : (r.since || now), g.sinceOn = r.waitingOn; else { g.since = 0; g.sinceOn = ""; }
     const start = (path, why) => { if (!path || ctx.running(path)) return false; if (deps.autoStart && !deps.autoStart(path, { key: g.key })) return false; const e = deps.start ? deps.start(path) : null; if (e && e.id) { did.push({ goal: g.key, started: path, why }); return true; } return false; };
     if (r.state === "ended") {
@@ -419,7 +425,7 @@ async function goalsTick(deps = {}, { now = Date.now() } = {}) {
         lefts++;
         g.leftTries = (g.leftTries || 0) + 1;
         const e = deps.ops(`What's left on this, and do it: ${askedFor(g, ctx, deps)}\n\nDone when: ${doneFor(g)}\n\nWhat was found missing: ${(v && v.left) || "nothing judged it done"}. Check the earlier runs' reports first and don't redo what they finished. If something only the user can do is all that's left, ask it in QUESTIONS.md.`, { title: `What's left on: ${clip(g.text, 60)}` });
-        if (e && (e.job || e.dir)) { if (e.job) g.children.push("run:" + e.job); if (e.dir) g.paths.push(e.dir); did.push({ goal: g.key, whatsLeft: e.job || e.dir }); }
+        if (e && (e.job || e.dir)) { if (e.job) g.children.push("run:" + e.job); if (e.dir) g.paths.push(e.dir); g.state = "running"; g.waitingOn = ""; g.what = ""; did.push({ goal: g.key, whatsLeft: e.job || e.dir }); }
       } else { close(g, "not", v ? { ...v, kids: r.kids } : { left: "every part of it ended, and nothing shows it's done", kids: r.kids }, ctx, deps, now); did.push({ goal: g.key, closed: "not" }); }
     }
     // A card on the user's step goes once that step isn't what the work waits on: the run carried on, Home
