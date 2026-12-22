@@ -175,16 +175,18 @@ async function intuitionPass(deps = {}, { now = Date.now(), force = false, event
   const recent = st.passes.filter((p) => now - p.at < DAY).flatMap((p) => p.moves || []);
   // jobs whose report still waits on the user (reports.mjs openJobs): never started again (the Dana draft, five times)
   const open = (val(deps.openJobs, []) || []).filter((j) => j && j.title);
+  // what each project's own list has as waiting or done (agents.mjs laneList): never started again either
+  const listed = Object.fromEntries(Object.keys(val(deps.map, {}) || {}).map((n) => { try { return [n, deps.listed ? deps.listed(n) : null]; } catch { return [n, null]; } }).filter(([, l]) => l && ((l.waiting || []).length || (l.done || []).length)));
   const shunned = Object.entries(st.weights).filter(([, w]) => w <= SHUN).map(([k]) => k);
   // A lane the user paused gets no moves: on 28 Oct 2026 the user paused a lane, and passes kept filing
   // tasks there, each "Blocked: parked" for good, which read as Symbiot dropping that lane's work.
   const map = val(deps.map, {}) || {}, parkedSet = new Set(val(deps.parked, []) || []);
   const paused = Object.keys(map).filter((n) => parkedSet.has(map[n]));
-  const prompt = `Their focus (focus.md, theirs to edit):\n${focus.trim() || "(empty: they haven't written one)"}\n\n${ask}\n\nAlready done on its own in the last day (don't repeat):\n${recent.length ? recent.map((m) => `- ${m.kind}: ${m.what}`).join("\n") : "- nothing"}\n\nWaiting on the user already, its report on Reports unapproved or unread (don't start any of these again):\n${open.length ? open.slice(0, 40).map((j) => `- ${j.title}`).join("\n") : "- nothing"}\n\nTurned down by the user before (kind|lane):\n${shunned.length ? shunned.map((k) => `- ${k}`).join("\n") : "- nothing"}` +
+  const prompt = `Their focus (focus.md, theirs to edit):\n${focus.trim() || "(empty: they haven't written one)"}\n\n${ask}\n\nAlready done on its own in the last day (don't repeat):\n${recent.length ? recent.map((m) => `- ${m.kind}: ${m.what}`).join("\n") : "- nothing"}\n\nWaiting on the user already, its report on Reports unapproved or unread (don't start any of these again):\n${open.length ? open.slice(0, 40).map((j) => `- ${j.title}`).join("\n") : "- nothing"}\n\nOn the projects' own lists already, waiting or done (don't start any of these again, in any words: a waiting one carries on by itself once what it waits on comes in):\n${listedText(listed) || "- nothing"}\n\nTurned down by the user before (kind|lane):\n${shunned.length ? shunned.map((k) => `- ${k}`).join("\n") : "- nothing"}` +
     (paused.length ? `\n\nLanes the user paused (no moves in them until they unpark one): ${paused.join(", ")}` : "");
   const raw = await askMoves(deps.write, system + (() => { try { return promptFor("intuition"); } catch { return ""; } })(), prompt);
   const offPaused = [], kept = (Array.isArray(raw) ? raw : []).filter((m) => !asksOfUser(m)).filter((m) => !(m && m.kind !== "notice" && m.kind !== "focus" && paused.includes(String(m.lane || "")) && offPaused.push(m)));
-  const { moves, rejected } = choose(kept, { st, recent, cfg, now, mode, open });
+  const { moves, rejected } = choose(kept, { st, recent, cfg, now, mode, open, listed });
   for (const m of offPaused) rejected.push({ move: { kind: String(m.kind || ""), what: clip(m.what, 300), lane: clip(m.lane, 60) }, why: "its lane is paused" });
   for (const mv of moves) carry(mv, { deps, map, st, cfg, mode, now });
   if (events) { st.evAt = now; if (!st.nudged) st.nudged = now; } // something happened: the whole picture again soon
@@ -214,9 +216,23 @@ async function askMoves(write, system, prompt) {
 // started a run, which ended with a review card of its own, and the next pass proposed closing that one
 // (24 Oct 2026). Cards settle on their own (jobs.mjs syncOnUser), so these are never carried.
 const HOUSEKEEPING = /\b(?:close|clear|dismiss|remove|resolve|tidy|mark)\b[^\n]{0,60}?\b(?:review |approve |home |workdesk |its |the |a )?(?:card|cards|job record|run record)\b|\bmark (?:the )?(?:run|job|card) [0-9a-f]{6,}\b/i;
+// A move its project's list already has: "" or why not. A waiting item is the same job in other words, or one on
+// the same PR ("Check that PR 389 is live" while the PR 388 item waits on the release both are in). A finished one is
+// the same job, unless the move says it came back, or is a look at whether finished work holds.
+const CAME_BACK = /\b(?:again|came back|comes back|is back|regress\w*|reappear\w*|returned)\b/i;
+const prsIn = (t) => [...String(t || "").matchAll(/\b(?:PR|pull request)\s*#?(\d+)/gi)].map((m) => m[1]);
+function onList(what, list) {
+  if (!list) return "";
+  const same = (t) => sameTask(t, what) || sameJob(t, what), prs = prsIn(what);
+  const w = (list.waiting || []).find((x) => same(x.text) || prs.some((n) => (x.prs || []).includes(n)));
+  if (w) return `its list has it, waiting on ${clip(w.on, 100)}`;
+  const d = CAME_BACK.test(what) ? "" : (list.done || []).find((t) => same(t) && (LOOKS.test(t) || !LOOKS.test(what)));
+  return d ? `its list has it as done: "${clip(d, 100)}"` : "";
+}
+const listedText = (listed) => Object.entries(listed).flatMap(([lane, l]) => [...(l.waiting || []).slice(0, 12).map((x) => `- ${lane}: ${clip(x.text, 140)} (waiting on ${clip(x.on, 80)})`), ...(l.done || []).slice(0, 8).map((t) => `- ${lane}: ${clip(t, 140)} (done)`)]).slice(0, 80).join("\n");
 // The moves it may make: known kind, sure enough, not repeated, not turned down, within the day's
 // budget of starts. Each gets its tier and its channel. rejected: [{ move, why }].
-function choose(raw, { st, recent, cfg = {}, now, mode = "act", open = [] }) {
+function choose(raw, { st, recent, cfg = {}, now, mode = "act", open = [], listed = {} }) {
   const budget = Number(cfg.intuitionBudget) > 0 ? Number(cfg.intuitionBudget) : BUDGET;
   let started = st.passes.filter((p) => now - p.at < DAY).flatMap((p) => p.moves || []).filter((x) => x.started || x.asked).length;
   const moves = [], rejected = [];
@@ -230,6 +246,8 @@ function choose(raw, { st, recent, cfg = {}, now, mode = "act", open = [] }) {
     if ((st.weights[`${mv.kind}|${mv.lane}`] || 0) <= SHUN) { no("turned down before"); continue; }
     const waiting = mv.kind !== "notice" && mv.kind !== "focus" && open.find((j) => sameTask(j.title, mv.what) || sameJob(j.title, mv.what));
     if (waiting) { no(`its report waits on the user already: "${waiting.title}"`); continue; }
+    const inHand = mv.kind !== "notice" && mv.kind !== "focus" && onList(mv.what, listed[mv.lane]);
+    if (inHand) { no(inHand); continue; }
     if (recent.some((r) => r.kind === mv.kind && (r.lane || "") === mv.lane && sameTask(r.what, mv.what)) || moves.some((r) => r.kind === mv.kind && sameTask(r.what, mv.what))) { no("already done"); continue; }
     const t = mv.kind === "notice" || mv.kind === "focus" ? { tier: 0, kind: mv.kind } : mv.kind === "prepare" ? { tier: 0, kind: "draft" } : tierOf(mv.what);
     mv.tier = t.tier; mv.action = t.kind;

@@ -18,7 +18,7 @@ import { createServer } from "node:http";
 import { randomBytes, createHash } from "node:crypto";
 import { EMBEDDED_UI } from "./ui.mjs";
 import { VERSION, LATEST_VERSION, REGISTRY, semverGt, checkLatest, CONFIG_PATH, loadConfig, saveConfig, moveSecrets, loadTasks, hasCmd, openTerminal, chromeBinary, CONFIG_DIR, takeAppLock, releaseAppLock, writeJsonAtomic } from "./core.mjs";
-import { loadRuns, whereOf, onGoalAnswer, settleRecord, autoStart, runningHandoff as goalRunning, triageSweep, onRunEnd, onAnswered, shSingle, handoffCmd, setHandoffCmd, grantAgent, runHandoff, track, detectHandoffs, connectorsInfo, linkReach, answerQuestions, skipIdea, agentsNow, startWaiting, parkLane, parkedPaths, autoAllowSweep, continueLanes, trustFull, readLastWords, sandboxState, HANDOFFS, runningHandoff, runsTick, finishedRuns, previewMedia, PREVIEW_MEDIA } from "./agents.mjs";
+import { laneList, loadRuns, whereOf, onGoalAnswer, settleRecord, autoStart, runningHandoff as goalRunning, triageSweep, onRunEnd, onAnswered, shSingle, handoffCmd, setHandoffCmd, grantAgent, runHandoff, track, detectHandoffs, connectorsInfo, linkReach, answerQuestions, skipIdea, agentsNow, startWaiting, parkLane, parkedPaths, autoAllowSweep, continueLanes, trustFull, readLastWords, sandboxState, HANDOFFS, runningHandoff, runsTick, finishedRuns, previewMedia, PREVIEW_MEDIA } from "./agents.mjs";
 import { write as aiWrite, PROVIDERS, resolveProvider, claudeChecking, connectProvider, detectHardware, recommendModels, hasOllama, ollamaInstall, ensureOllama, useOllamaModel } from "./ai.mjs";
 import { SCAN, SCAN_TIMEOUT_MS, scanRoots, scanHome, addScanRoot, removeScanRoot, mapNow, nodeDetail, repoPathMap, laneMap, setScanOptions, refreshRepos, REPO_STATE, reposState } from "./scan.mjs";
 import { computeDrift } from "./drift.mjs";
@@ -1102,7 +1102,8 @@ async function startApp({ bin, since = 7, all = false, c = PLAIN_COLOURS } = {})
       rules: () => { try { return standingList().map((x) => x.rule); } catch { return []; } },
       chat: () => { try { return (loadMind().log || []).filter((l) => l && l.role === "user" && Date.now() - (l.ts || 0) < 86400000).map((l) => ({ ts: l.ts, text: l.text })); } catch { return []; } },
       news: () => { try { return newsSince(24); } catch { return []; } }, answersOf: (dir) => { try { return readFileSync(join(dir, ".symbiot", "ANSWERS.md"), "utf8"); } catch { return ""; } },
-      notify: (t, b) => desktopNotify(t, b), map: () => laneMap(), parked: () => parkedPaths(), actIn: (req, lane, o) => actIn(req, lane, o), actNow: (req, o) => actNow(req, o), autoStart, dismissed: () => Object.keys(loadDismissed()), openJobs: () => openJobs() };
+      notify: (t, b) => desktopNotify(t, b), map: () => laneMap(), parked: () => parkedPaths(), actIn: (req, lane, o) => actIn(req, lane, o), actNow: (req, o) => actNow(req, o), autoStart, dismissed: () => Object.keys(loadDismissed()), openJobs: () => openJobs(),
+      listed: (lane) => { const p = (laneMap() || {})[lane]; return p ? laneList(p, { tasks: loadTasks().filter((t) => t.repo === lane) }) : null; } };
   };
   onRunEnd(() => { try { intuitionNudge(); } catch {} });
   // an Approve from the phone that met an agent still at work (or an Approve already going): it goes once that's done (phone.mjs)
