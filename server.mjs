@@ -18,7 +18,7 @@ import { createServer } from "node:http";
 import { randomBytes, createHash } from "node:crypto";
 import { EMBEDDED_UI } from "./ui.mjs";
 import { VERSION, LATEST_VERSION, REGISTRY, semverGt, checkLatest, CONFIG_PATH, loadConfig, saveConfig, moveSecrets, loadTasks, hasCmd, openTerminal, chromeBinary, CONFIG_DIR, takeAppLock, releaseAppLock, writeJsonAtomic } from "./core.mjs";
-import { whereOf, onGoalAnswer, settleRecord, autoStart, runningHandoff as goalRunning, triageSweep, onRunEnd, onAnswered, shSingle, handoffCmd, setHandoffCmd, grantAgent, runHandoff, track, detectHandoffs, connectorsInfo, linkReach, answerQuestions, skipIdea, agentsNow, startWaiting, parkLane, parkedPaths, autoAllowSweep, continueLanes, trustFull, readLastWords, sandboxState, HANDOFFS, runningHandoff, runsTick, finishedRuns, previewMedia, PREVIEW_MEDIA } from "./agents.mjs";
+import { loadRuns, whereOf, onGoalAnswer, settleRecord, autoStart, runningHandoff as goalRunning, triageSweep, onRunEnd, onAnswered, shSingle, handoffCmd, setHandoffCmd, grantAgent, runHandoff, track, detectHandoffs, connectorsInfo, linkReach, answerQuestions, skipIdea, agentsNow, startWaiting, parkLane, parkedPaths, autoAllowSweep, continueLanes, trustFull, readLastWords, sandboxState, HANDOFFS, runningHandoff, runsTick, finishedRuns, previewMedia, PREVIEW_MEDIA } from "./agents.mjs";
 import { write as aiWrite, PROVIDERS, resolveProvider, claudeChecking, connectProvider, detectHardware, recommendModels, hasOllama, ollamaInstall, ensureOllama, useOllamaModel } from "./ai.mjs";
 import { SCAN, SCAN_TIMEOUT_MS, scanRoots, scanHome, addScanRoot, removeScanRoot, mapNow, nodeDetail, repoPathMap, laneMap, setScanOptions, refreshRepos, REPO_STATE, reposState } from "./scan.mjs";
 import { computeDrift } from "./drift.mjs";
@@ -33,6 +33,7 @@ import { vaultList, vaultValue, vaultLog, setPin, unlock as vaultUnlock, lock as
 import { SCREENS_SOCK, sockGate, loadScreens, screenImage, captureScreen, splitScreen, listMonitors, allowScreenshots, importScreen, setRegions, renameScreen, removeScreen, blueprint, clickRegion } from "./screens.mjs";
 import { setupOwnChrome, refreshOwnChrome, startBroker, ownChromeStatus, mapInOwnChrome, ownChromeFor, OWN_SOCK, ownScreen, pressInOwnChrome, typeInOwnChrome, chooseInOwnChrome, fillInOwnChrome, scrollInOwnChrome, wholeInOwnChrome, uploadInOwnChrome, secretInOwnChrome } from "./ownchrome.mjs";
 import { goHistory } from "./chromegate.mjs";
+import { reopenState, settleReopen, failReopen } from "./reopen.mjs";
 import { sessionCookie, mapPage, wholePage, pressRegion, typeRegion, chooseRegion, fillForm, verifyPage, uploadRegion, scrollPage, signIn, keepBrowserOpen, isTrusted, trustedSites, trustSite, untrustSite, openSymbiotBrowser, closeSymbiotBrowser, onBrowserClosed, setBrowserHub, siteUrl, browserHub, windowOpen } from "./headless.mjs";
 import { weeklyState, setWeekly, runWeekly, startWeekly, autostartState, setAutostart, installLauncher, iconSvg, setLauncherLook, desktopNotify } from "./desktop.mjs";
 import { markNews, newsSince, watchState, addWatch, setEvery, removeWatch, clearNews, seenWatch, checkWatch, startWatches, setBrief, draftReply, openChat, watchBoard, boardChat, clearBoardChat } from "./watch.mjs";
@@ -481,6 +482,17 @@ async function startApp({ bin, since = 7, all = false, c = PLAIN_COLOURS } = {})
     console.log(`Updating to ${target} by itself: no agent is working.`);
     startUpdate({ auto: true }).catch(() => {});
   }
+  // The user pressed Reopen Symbiot now (reopen.mjs): once the open runs and any Approve have finished, the newest
+  // version when npm has one, else this same app again. Settled after any start, once the update it may be on is known.
+  const lanePaths = () => { const out = loadRuns().map((r) => r.path); try { out.push(...Object.values(laneMap() || {})); } catch {} return out; };
+  function reopenTick() {
+    const r = reopenState(); if (!r || r.failed || relaunching) return;
+    if (UPDATE_FAILED && UPDATE_FAILED.at > r.at) return failReopen(`The update to ${UPDATE_FAILED.target} didn't go through: ${String(UPDATE_FAILED.error || "npm stopped").replace(/[.]$/, "")}. Symbiot is still on ${VERSION}.`);
+    if (UPDATING || restartWouldStop({ paths: lanePaths(), browser: () => false, away: () => false })) return; // they asked: their own open windows don't hold it
+    if (!SANDBOX && !DESKTOP && r.version && semverGt(LATEST_VERSION, VERSION)) { UPDATE_FAILED = null; startUpdate({ auto: true }).catch(() => {}); return; }
+    relaunch();
+  }
+  function reopenSettle() { for (const p of settleReopen(lanePaths(), { version: VERSION, started: SERVER_STARTED })) { try { runHandoff(p); } catch {} } }
   let HUB_SEEN = 0; // when the Symbiot Browser's own page last asked for the sites (browser.html)
   onBrowserClosed(() => { sitesCheck(); }); // its last window closed by its X: checked, as Done does
   let NEWEST_WIN = ""; // the Symbiot window opened last: older ones close themselves (one window, not a pile)
@@ -962,6 +974,7 @@ async function startApp({ bin, since = 7, all = false, c = PLAIN_COLOURS } = {})
   server.on("listening", () => {
     if (announced) return; announced = true;
     resumeUpdate();
+    process.env.SYMBIOT_APP_PORT = String(server.address().port); // its runs' guard knows this app by it (apprun.mjs)
     const port = server.address().port, url = `http://127.0.0.1:${port}/`;
     openGate();
     setBrowserHub(`http://127.0.0.1:${port}/browser`, () => winUrl(port, "/browser")); // the Symbiot Browser opens on its own page, served from here
@@ -1031,6 +1044,7 @@ async function startApp({ bin, since = 7, all = false, c = PLAIN_COLOURS } = {})
   onAnswered((path, rows) => shareAnswer(path, rows)); // an answer to one agent reaches the others on the same work
   if (!SANDBOX) every("sync", 5 * 60000, async () => { const S = await import("./sync.mjs"); if (S.status().paired) { const r = await S.now(); if (r.error) throw new Error(r.error); } }, { first: 60000 }); // this Symbiot and the other paired one (sync.mjs)
   every("waiting runs", 20000, () => startWaiting()); // a run that waits for your step starts once the file it names changes
+  setTimeout(() => { try { reopenSettle(); } catch (e) { console.log(`Reopen: ${(e && e.message) || e}`); } every("reopen", Number(process.env.SYMBIOT_REOPEN_EVERY) || 5000, () => reopenTick()); }, Number(process.env.SYMBIOT_REOPEN_EVERY) || 5000).unref(); // the reopen the user pressed, and what waited on one
   every("runs", 60000, () => runsTick(), { first: 5000 }); // a run silent too long is stopped; one that ended while Symbiot was down gets its exit's bookkeeping (agents.mjs)
   every("merge back", 20000, () => mergeEnded({ addTask })); // runs beside a lane's own that ended (also while Symbiot was down): merged back into the lane
   { let soon = null; onRunEnd(() => { if (soon) return; soon = setTimeout(() => { soon = null; for (const f of [startWaiting, () => mergeEnded({ addTask }), workTick, lanesTick]) try { f(); } catch {} }, 1500); soon.unref(); }); } // a run ended: what waited on it starts within seconds

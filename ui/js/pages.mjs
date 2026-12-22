@@ -115,7 +115,7 @@ document.getElementById('weeklyhour').addEventListener('change',saveWeekly);
 document.getElementById('weeklynow').addEventListener('click',weeklyNow);
 document.getElementById('autostart').addEventListener('change',saveAutostart);
 (function(){var h='';for(var i=0;i<24;i++)h+="<option value='"+i+"'>"+(i<10?'0':'')+i+":00</option>";document.getElementById('weeklyhour').innerHTML=h;})();
-var SRV_STARTED=null,srvDown=false,updBusy=false;
+var DOWNAT=0,SRV_STARTED=null,srvDown=false,updBusy=false;
 try{localStorage.removeItem('symbiot_update_tried');}catch(e){} // the old page-side guess (see heartbeat)
 function ubar(){return document.getElementById('updatebar');}
 // One Symbiot window, not a pile: each window has an id, says so the first time it
@@ -159,7 +159,7 @@ function heartbeat(fresh){
       var nb=document.getElementById('updnew');if(nb)nb.onclick=function(){api('/api/whatsnew?latest=1').then(function(r){showNews(r,"What Symbiot "+(r.version||p.latest)+" brings",false);});};
     }else{b.className='updatebar';}
   }).catch(function(e){var b=ubar();if(e&&e.name==='TimeoutError'){if(!srvDown&&!updBusy){b.className='updatebar show';b.textContent='Symbiot is busy… (no answer for 5 seconds; it catches up by itself)';}return;}
-    srvDown=true;b.className='updatebar reconnect show';b.textContent='Reconnecting to Symbiot…';
+    if(!srvDown)DOWNAT=Date.now();srvDown=true;reopenLost(DOWNAT);b.className='updatebar reconnect show';b.textContent='Reconnecting to Symbiot…';
     // the cards keep their last state, dimmed, with when that was (Home's work scene, lqRelay)
     if(document.body&&document.body.classList&&!document.body.classList.contains('lq-offline')){document.body.classList.add('lq-offline');try{if(typeof lqRelay==='function'&&LQ.scene==='work')lqRelay();}catch(e2){}}});
 }

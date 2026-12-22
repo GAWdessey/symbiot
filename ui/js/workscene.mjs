@@ -33,7 +33,7 @@ function lqRelayList(w){return lqSortLanes((w.projects||[]).filter(function(p){r
 function lqRelayOn(){var S=lqSize();return LQ.scene==='work'&&S.w>=900;}
 // A lane's first question as its card: drawn and wired from the one object, so a button it
 // draws (Sign in to <site>) is never wired without what it opens (2026-10-14: it did nothing).
-function rlAsk(p,nm,q){return {kind:'ask',name:nm,repo:p.repo,q:q.q,raw:q.raw,task:q.task,labels:q.labels,options:q.options,path:q.path,fix:q.fix,id:q.id,sub:q.sub,draft:q.draft,signInTo:q.signInTo,more:Math.max(0,(p.asks||p.qs.length)-1)};}
+function rlAsk(p,nm,q){return {kind:'ask',name:nm,repo:p.repo,q:q.q,raw:q.raw,task:q.task,labels:q.labels,options:q.options,reopen:q.reopen,why:q.why,path:q.path,fix:q.fix,id:q.id,sub:q.sub,draft:q.draft,signInTo:q.signInTo,more:Math.max(0,(p.asks||p.qs.length)-1)};}
 // The pill is one of 7 (cardwords.mjs pillOf); amber for the two that need you.
 var RLAMBER={'Asks you':1,'Ready for your OK':1};
 function rlLane(l){var n=String(l||'');if(n==='ops')return 'Ops';n=lqProjName(n)||n;if(/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/.test(n))n=n.replace(/[-_]+/g,' ');return n.charAt(0).toUpperCase()+n.slice(1);} // a lane as people say it: never a folder slug
@@ -45,7 +45,7 @@ function rlTime(t){var d=new Date(t),p=function(n){return (n<10?'0':'')+n;};retu
 var RLOPEN={}; // the cards whose summary is open (More), by lane
 function lqRelay(){var el=$('lqrelay'),ln=$('lqline'),w=LQ.workData,off=document.body&&document.body.classList&&document.body.classList.contains('lq-offline');
 if(ln)ln.innerHTML=LQ.scene==='work'?(w?lqLineText(w):'')+(off&&LQ.workAt?" &middot; <span class='rlwhen'>Last updated "+rlTime(LQ.workAt)+"</span>":''):'';if(!el)return;
-var ps=lqRelayList(w||{}),sig=(w?'1':'0')+JSON.stringify(ps.map(function(p){return [p.repo,p.summary,p.now,p.pill,p.proof&&p.proof.line,p.ready,p.shipping,(p.qs||[]).map(function(q){return q.q;}),(p.ideas||[]).map(function(i){return i.full;}),p.sent,p.parked,(p.handing||[]).map(function(x){return x.words+x.ask+x.then;})];}));
+var ps=lqRelayList(w||{}),sig=(w?'1':'0')+JSON.stringify(ps.map(function(p){return [p.repo,p.summary,p.now,p.pill,p.proof&&p.proof.line,p.ready,p.shipping,(p.qs||[]).map(function(q){return [q.q,q.reopen];}),(p.ideas||[]).map(function(i){return i.full;}),p.sent,p.parked,(p.handing||[]).map(function(x){return x.words+x.ask+x.then;})];}));
 lqRelayPhone(ps.length);
 if(el.contains&&document.activeElement&&el.contains(document.activeElement)&&el.innerHTML)return;if(sig===LQ.relaySig&&el.innerHTML){rlMeasure();return;}LQ.relaySig=sig;
 if(!w){el.innerHTML="<span class='rlsr'>Loading your projects…</span>"+[0,1,2].map(function(){return "<section class='rly rlskel' aria-hidden='true'><i></i><i></i><i></i></section>";}).join('');return;}

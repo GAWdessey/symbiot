@@ -363,6 +363,7 @@ if(y.fix==='handover'&&y.sub)h+="<div class='bfor' title='"+escQ(y.sub)+"'>for: 
 if(y.done&&typeof y.done==='object'&&y.done.lane)h+="<div class='bdone' title='"+escQ(y.done.text)+"'>"+esc(y.done.lane)+" has done this already: "+esc(y.done.text)+"</div>"; // (a string is what the agent says it has done so far, shown above)
 if(y.doneBy&&y.doneBy.lane&&y.doneBy.text)h+="<div class='bdone' title='"+escQ(y.doneBy.text)+"'>Already done by "+esc(y.doneBy.lane)+"&#39;s agent: "+esc(y.doneBy.text)+"</div>";
 if(y.run&&y.run.length)h+=runHtml(y);
+if(y.reopen)return h+reopenHtml(y.reopen)+(y.reopen.said?"<div class='qrsay' role='status'>"+esc(y.reopen.said)+"</div>":"<div class='bo'><button type='button' class='nopt rec' data-j='0'><span class='bt'>Reopen Symbiot now</span></button></div><button type='button' class='qnot'>Not now</button>")+"<div class='bst' role='status' aria-live='polite'></div>";
 if(y.shared)h+="<div class='bdone' title='"+escQ("Your answer to "+y.shared.lane+": "+y.shared.a+" (its agent has it too, and checks whether it settles this)")+"'>Got your answer to "+esc(lqShort(y.shared.lane,40))+": &ldquo;"+esc(lqShort(y.shared.a,80))+"&rdquo;</div>";
 if(y.signInTo)h+="<div class='bo'><button type='button' class='nopt bsign' title='opens "+escQ(y.signInTo.name)+" in the Symbiot Browser: sign in there, then click Done'><span class='bt'>Sign in to "+esc(y.signInTo.name)+" &rsaquo;</span></button></div>";
 // the recommended answer first and marked (the card writer's pick, else the agent's "(recommended)"), each
@@ -419,7 +420,7 @@ if(!r||r.error){fail((r&&r.error)||'the answer didn’t save. Try again on its b
 // a question on the card, not its answer: the agent's reply goes under it, and the card stays
 // sent either way: the box empties and its kept draft goes, else the next redraw put the words back in it (22 Oct 2026)
 var clear=function(){bdSet(y,'');boxes(function(i){i.value='';});};
-if(r.keep){delete BLOBBUSY[key];clear();busy(false);st(r.said||'');return;}
+if(r.keep){delete BLOBBUSY[key];clear();busy(false);if(r.reopen){LASTREOPEN=Date.now();y.reopen=y.reopen||{};y.reopen.said=r.said;each(function(c){var b=c.querySelector('.bo'),n=c.querySelector('.qnot'),s=c.querySelector('.bst');if(b)b.remove();if(n)n.remove();if(s)s.classList.add('qrsay');});}st(r.said||'');return;}
 if(r.talk){delete BLOBBUSY[key];clear();BLOBTALK[key]=r.talk;y.talk=r.talk;busy(false);st(r.said||'');var html=blobTalk(r.talk,nm);each(function(c){var tk=c.querySelector('.btalk');if(tk)tk.outerHTML=html;else{var bq=c.querySelector('.bq');if(bq&&bq.insertAdjacentHTML)bq.insertAdjacentHTML('afterend',html);}});if(o.grew)o.grew();return;}
 delete BLOBBUSY[key];BLOBSENT[key]=Date.now();clear();st(r.go?r.go:r.already?'Answered already.':'Sent.');
 if(r.go)say(nm+': '+r.go);else say(y.fix?nm+': '+(r.said||'Done.'):r.already?nm+': '+r.note:'Sent to '+(r.lane||nm)+'. '+(r.report?'It is written already: Reports, \u201c'+r.report+'\u201d. ':'')+((r.also||[]).length?'Also given to '+r.also.join(', ')+', on the same work. ':'')+(r.yours&&r.yours.length?'Still yours to do: '+r.yours.join(' '):r.rerun?'Its agent is picking it up now.':(r.note||'Saved in its ANSWERS.md.')));
@@ -430,6 +431,7 @@ else if(blobFailed(key)){st(blobFailed(key),true);blobReveal(box);}
 var bx=box.querySelector('.bx');if(bx)bx.addEventListener('click',function(){if(BLOBBUSY[key])return;bx.disabled=true;api('/api/home/dismiss',{key:key}).then(function(r){if(!r||r.error){bx.disabled=false;st((r&&r.error)||'It didn’t go. Try again.',true);return;}
 bdSet(y,'');BLOBSENT[key]=Date.now();if(o.sent)o.sent();if(box.classList)box.classList.add('gone');setTimeout(function(){if(o.done)o.done();},650);
 lqUndo('Dismissed: '+lqShort(y.kind==='ask'?(y.q||y.sub||nm):(y.title||y.sub||nm),70),function(){delete BLOBSENT[key];return api('/api/home/dismiss',{key:key,undo:true});});}).catch(function(e){bx.disabled=false;st(String((e&&e.message)||e),true);});});
+box.querySelectorAll('.qnot').forEach(function(b){b.addEventListener('click',function(){st(NOTNOW);});});
 box.querySelectorAll('.nopt[data-j]').forEach(function(b){b.addEventListener('click',function(){var j=+b.getAttribute('data-j');send((y.options||[])[j],j,b);});});
 // Sign in says so at once on the card itself, and keeps the focus there while it opens. A disabled
 // button let go of it, Home redrew the card plain meanwhile, and what it said went only to Home's

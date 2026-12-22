@@ -2,6 +2,11 @@
 
 What each Symbiot release brought, newest first. When Approve bumps the version, it writes that release here from the tasks it approved, worded as release notes by your connected AI (or in the tasks' own words without one), for anyone who installs the app: what changed in it, never whose work it was (no projects, people, accounts, services, run ids or task wording of the person who made it). The app shows the releases newer than yours under "What's new" when it offers an update, and once more after you update.
 
+## Unreleased
+
+- **Closed the other ways a run could restart Symbiot under itself:** through its own quit and update buttons, by its port or process, inside `bash -c`, or by reinstalling it. Each now asks you to reopen instead.
+- **One card to reopen Symbiot, however many runs need it:** it lists what waits on it, and **Reopen Symbiot now** is done by Symbiot itself, once open runs finish. When it's back, what waited is open again and carries on.
+
 ## 0.94.14 — 2026-12-09
 
 - **A reply you send leaves its box at once**: Home's cards, the Workdesk's questions, a report's and an update's ask box, Marketing's change box and Home's chat empty the moment you send. A redraw while the answer is on its way no longer puts your words back, and a failed send returns them with the reason. Sending typed words while the mic is listening stops the mic.

@@ -47,6 +47,7 @@ function plainAsk(path, q, { max = 2 } = {}) {
   // One option is one button, named for what it does: "🤖 Agent: send it to Remy now" is Send, so a
   // card that waits only on the go-ahead ("nothing goes out until you tap Send") reads as that (19 Oct 2026).
   if (opts.length === 1 && !(q.options || [])[1]) labels = [oneButton(opts[0])];
+  if (q.id === "reopen-app") labels = opts.map((_, i) => ["Reopen Symbiot now", "Not now"][i]); // Symbiot does it itself (reopen.mjs)
   // A sign-in ask where signing in isn't what's in the way (chromegate.mjs signInNotNeeded): acting on that site in the
   // user's Chrome is switched off, so the card asks for that switch and its first choice turns it on (agents.mjs
   // answerQuestions); or the site was open signed in lately, and the card says so. The user signed LinkedIn in twice

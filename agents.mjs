@@ -23,6 +23,7 @@ import { apiOptions, blockedSignIn, apiRoute, realChrome, ownChromeStep, CHROME_
 import { actSites, goAhead, refuseHold, holdOf, goWords, goAnswer, goHistory, signInNotNeeded, switchOnAct } from "./chromegate.mjs";
 import { pushGo } from "./pushgate.mjs";
 import { goAhead as phoneGo } from "./phonegate.mjs";
+import { REOPEN_ID, isReopen, versionIn, waitsIn, reopenPending, pressReopen, saysReopen, oneReopen } from "./reopen.mjs";
 import { dangles, askedAlready, lanesJob, carriesJob, parseFacts, leftToYou, blockedChecks, blockedHandover, OPS, gitWork, agentsGitWork, agentsClicking, agentsCodeWork, agentsMail, agentsPosting, linkedAsks, linkedChore, PUSH_OK } from "./handover.mjs";
 import { scanRoots, repoPathMap, laneMap } from "./scan.mjs";
 import { knowledgeFolders } from "./knowledge.mjs";
@@ -637,6 +638,7 @@ function runHandoff(repoPath, { force = false, lost = false, model = "", onExit 
   const busy = runningHandoff(repoPath); if (busy) return { busy: true, id: busy.id || "", pid: busy.pid, auto: !!busy.auto };
   const twin = critic ? null : twinRunning(repoPath); if (twin) { TWIN_WAIT.set(twin, [...new Set([...(TWIN_WAIT.get(twin) || []), repoPath])]); return { busy: true, twin, id: "", auto: false, note: `Another run is already on this same work (${basename(twin)}): this one starts when that one ends, so the two don't work it side by side.` }; }
   const ship = shipHold(repoPath); if (ship) return { busy: true, shipping: true, step: ship.step, id: "", auto: false }; // Approve is committing, rebasing or testing this tree: an agent editing it meanwhile got its files stashed under it (15 Oct 2026)
+  if (reopenPending()) return { busy: true, reopening: true, id: "", auto: false, note: "Symbiot is about to reopen, as you asked: this starts once it's back." }; // reopen.mjs
   const down = claudePause(); if (down) return { blocked: true, down: down.kind, questions: 0, note: down.note }; // Claude itself is down: even forced, the run would end at once
   releaseHeldTasks(repoPath); // held for an agent another process started, which has since exited
   // the design critic starts only where its brief and a repo are: in a folder holding neither it found nothing to judge and asked the user to rebuild it (28 Oct 2026)
@@ -2229,7 +2231,7 @@ function parseQuestions(md, { linked = linkedIds() } = {}) {
     let m;
     if ((m = l.match(/^###\s+(.+)$/))) {
       if (sec === "s") { suggestions.push(clip(m[1])); cur = null; }
-      else { const id = qId(m[1]); cur = { q: clip(noId(m[1])), context: "", options: [], ...(id ? { id } : {}) }; questions.push(cur); }
+      else { const id = qId(m[1]) || (isReopen({ q: noId(m[1]) }) ? REOPEN_ID : ""); cur = { q: clip(noId(m[1])), context: "", options: [], ...(id ? { id } : {}) }; questions.push(cur); }
       continue;
     }
     if ((m = l.match(/^##\s+(.+)$/))) { sec = /suggest|idea|follow|option/i.test(m[1]) ? "s" : "q"; cur = null; continue; }
@@ -2320,7 +2322,7 @@ function askReport(path, x) {
 // raw: every open question, judged or not (triageSweep). Otherwise only what's the user's
 // (triage.mjs): a question judged an agent's, Symbiot's, or already answered is answered here
 // instead (known, autoDecide), and a new one waits for its verdict before it can be a card.
-const GO_ID = /^(?:chrome|phone|push)-go-/;
+const GO_ID = /^(?:(?:chrome|phone|push)-go-|reopen-app$)/; // and a reopen of Symbiot (reopen.mjs): theirs too
 // A Go card on a held press in the user's Chrome (chrome-go-<hold>) has its no beside its Go: Don't send
 // closes the hold and tells the agent (answerQuestions). It had only Go, so saying no meant typing it.
 const NO_GO = (w) => `${w.dont}: the user said no, so nothing was pressed. Don't do it, and don't ask for it again unless they ask you to.`;
@@ -2332,7 +2334,7 @@ function goOptions(x) {
 function agentQuestions(path, repo, { raw = false } = {}) {
   const p = parseQuestions(readSymbiot(path, "QUESTIONS.md"));
   const heads = [...allAnswers(path).matchAll(/^###\s+(.+)$/gm)].map((m) => m[1]), done = new Set(heads.map((h) => qKey(noId(h)))), doneIds = new Set(heads.map(qId).filter(Boolean));
-  const unanswered = p.questions.filter((x) => !done.has(qKey(x.q)) && !(x.id && doneIds.has(x.id)));
+  const unanswered = p.questions.filter((x) => !done.has(qKey(x.q)) && !(x.id && x.id !== REOPEN_ID && doneIds.has(x.id))); // a reopen is asked again for each version
   const triaged = (x) => { if (raw) return ""; const v = verdictOf(path, x.q); return v && v.verdict !== "user" ? triageAnswer(v) : ""; };
   // a Go on a held action (chrome-go-, phone-go-, push-go-) is only ever the user's: nothing answers it for them
   const known = unanswered.map((x) => ({ q: x.q, ...(x.id ? { id: x.id } : {}), a: GO_ID.test(x.id || "") ? "" : whereAnswer(path, x) || repeatAnswer(path, x) || triaged(x) })).filter((x) => x.a);
@@ -2728,6 +2730,9 @@ function answerQuestions(path, answers, opts = {}) {
   const rows = given.map((x) => { const q = findQuestion(open, x.q); return { remap: !q, q: q || (permQ && /allowlist\.proposed\.json|^\W*(?:You|Agent)?:?\s*(?:\([^)]*\)\s*)?allow\b/i.test(x.a.replace(/^[^\w]*(?:👤|🤖)\s*/u, "")) ? permQ : undefined), a: x.a }; }).filter((x) => x.q);
   // An answer that is word for word an option of a different open question isn't this question's: a
   // stale card sent the "post it through Symbiot's browser" option under the LinkedIn sign-in question.
+  // Reopen Symbiot now: Symbiot's to do, not the agent's (reopen.mjs). What else was answered with it goes on as usual
+  { const x = rows.find((r) => { const q = openQs.find((o) => qKey(o.q) === qKey(r.q)); return q && q.id === REOPEN_ID && saysReopen(r.a, q.options); });
+    if (x) { const r = pressReopen(versionIn(x.q), { open: openRuns() }), rest = given.filter((g) => findQuestion(open, g.q) !== x.q); forgetAgents(); if (!rest.length) return r; const o = answerQuestions(path, rest, { ...opts, rerun: false }); return o && o.ok ? { ...o, note: r.said } : o; } }
   const optKey = (o) => qKey(stepText(String(o).replace(/^\s*[👤🤖]\s*(?:You|Agent)?[^:]*:\s*/u, "")));
   const optsOf = (q) => new Set(((openQs.find((x) => qKey(x.q) === qKey(q)) || {}).options || []).map(optKey));
   const strays = rows.filter((x) => { const mine = optsOf(x.q), k = optKey(x.a); return k && !mine.has(k) && openQs.some((o) => qKey(o.q) !== qKey(x.q) && optsOf(o.q).has(k)); });
@@ -2973,9 +2978,11 @@ function wholeLog(file) {
   WHOLE_LOG.set(file, { size: st.size, mtime: st.mtimeMs, text }); if (WHOLE_LOG.size > 40) WHOLE_LOG.delete(WHOLE_LOG.keys().next().value);
   return text;
 }
+// The folders with a run at work, for "Symbiot reopens when the 2 open runs finish".
+const openRuns = () => new Set(HANDOFFS.filter((e) => e.status === "running" && e.name !== "symbiot update").map((e) => e.path)).size;
 function agentsList() {
   const seen = new Set(), jobs = (() => { try { return loadJobs(); } catch { return []; } })();
-  return routeIdeas(HANDOFFS.map((e) => {
+  return oneReopen(routeIdeas(HANDOFFS.map((e) => {
     const first = !seen.has(e.path); seen.add(e.path);
     const rec = e.status !== "running" ? recordOf(e.id, { jobs }) : null, outcome = rec ? { state: rec.state, waitingOn: rec.waitingOn || "", what: rec.what || "", summary: rec.summary || "" } : null;
     const own = workOf(e.path, first ? runSection(readRunLog(e.log), e.startedAt, true) : runSection(wholeLog(e.log), e.startedAt, false)), { tail, work, line } = own, progress = first ? own.progress : null; // an older run's ticks weren't kept: today's TASKS.md isn't its
@@ -2984,7 +2991,7 @@ function agentsList() {
     // a need is a card only while the run's record says it waits on the user: its last words alone made cards the record contradicted
     const needs = first && e.status !== "running" && (!outcome || (outcome.state === "waiting" && outcome.waitingOn === "user")) ? needsOf(e.path, { final: work ? tail : "", waiting, end: e.endedAt || Date.now(), start: e.startedAt }) : null;
     return { id: e.id, ...(outcome ? { outcome } : {}), name: e.name, path: e.path, status: e.status, startedAt: e.startedAt, endedAt: e.endedAt, elapsed: (e.endedAt || Date.now()) - e.startedAt, exitCode: e.exitCode, ...(e.down ? { down: e.down } : {}), ...(e.fault ? { fault: e.fault } : {}), ...(e.relaunched ? { relaunched: true } : {}), tail, work, progress, ...(e.status === "running" && line ? { line } : {}), changed: agentChanges(e.path, e.startedAt, e.endedAt || 0), ask: first ? agentQuestions(e.path, e.name) : null, held: first ? heldTasks(e.path) : null, waiting, needs, remember: facts.length ? facts : null, fromHeld: !!e.fromHeld };
-  }).concat(earlierRuns())).map((a) => ({ ...a, phase: runPhase(a) })).map(oneNeedEach()).map(withGoes());
+  }).concat(earlierRuns())).map((a) => ({ ...a, phase: runPhase(a) })).map(oneNeedEach()).map(withGoes()), { waits: (p) => waitsIn(readSymbiot(p, "TASKS.md")), open: openRuns() });
 }
 // The presses its user said Go or Don't to, on the newest run of each folder (its Workdesk block says what
 // came of each: sent at 10:42, the Go lapsed, refused). The holds file is read once for the whole list.
@@ -3017,4 +3024,4 @@ function agentsNow({ now = Date.now() } = {}) {
 }
 const forgetAgents = () => { agentsKept = null; };
 
-export { runScope, runSpawn, notStarted, bouncedInARow, BOUNCE_MAX, previewMedia, PREVIEW_MEDIA, QLINES, finishedRuns, restarting, saysNoBrowser, BROWSER_NOTE, setupChore, SETUP_CHORE, lostAsks, noteLostAsks, handoffsSig, handBlocked, ensureRunnable, launcherOf, launchFault, opsWalls, walled, OPS_RO, OPS_OWN, OPS_HIDDEN, runOpen, namedRun, twinRunning, TWIN_WAIT, wholeLog, uiReview, onGoalAnswer, runOutcome, settleRecord, waitsOutside, triageSweep, runSection, autoStart, AUTO_MAX, AUTO_FOLDER_MAX, oneNeedEach, NOTHING_FOR_YOU, chaseReport, CHASED, UNMET, heldAsk, onCardGone, withOwnTools, escalation, grantCard, cardRules, cardIsPermission, runPhase, onRunEnd, isClaudeCmd, GUARD, tidyRule, tidyRules, tidySettings, pruneRuns, claudePlugins, idlePlugins, runSettings, archiveAnswers, allAnswers, answersDigest, ANSWERS_ARCHIVE, ANSWERS_KEEP, runsTick, RUN_START, HANG_MIN, noteBlocked, userAnswers, CONTINUED_FILE, onAnswered, CHANGES, toKnownHost, continueLanes, autoPick, autoDecide, FACTS, factsOf, knownRun, withStream, workOf, HANDOFFS, HANDOFF_PROMPT, QUESTIONS_MAX, OPTIONS_SHOWN, IDEAS_SHOWN, shSingle, CLAUDE_CMD, ORCA_CLAUDE_CMD, handoffCmd, setHandoffCmd, grantAgent, grantRule, allowTool, claudeConnectors, withConnectors, linkedConnectors, connectorsLine, connectorsInfo, linkReach, fillHandoff, runHandoff, nothingToDo, whereOf, whereLine, whereAnswer, askTask, PARKED_NOTE, parkedPaths, isParked, parkLane, parkedOnPurpose, agentMissing, blockedAgain, runningHandoff, loadRuns, earlierRuns, namedFiles, unchangedStep, waitingFor, offLimits, startWaiting, noteUntracked, untrackedBefore, forgetUntracked, writeTasks, droppedTasks, releaseHeldTasks, startHeldTasks, detectHandoffs, pickAgent, findOrcaCli, orcaHandoffCmd, migrateOrcaCmd, migrateClaudeCmd, track, agentChanges, parseQuestions, suggestionTarget, skipIdea, routeIdeas, agentQuestions, answerQuestions, agentsList, agentsNow, forgetAgents, AGENTS_KEEP, needsOf, settleNeeds, closeAsk, closedAsk, sameSubject, NEEDS_FOR, readLastWords, readNeeds, parseRead, READ_FILE, autoAllow, autoAllowSweep, allowlistInWork, installAllowlist, inWork, withScope, withTrust, sandboxFor, sandboxLifts, sandboxEnv, sandboxNeeds, sandboxState, sandboxWrites, SANDBOX_DIR, resumeFor, noteSession, tooLong, carryOn, RESUME_CTX, CARRY_PROMPT, trustFull, GUARD_SETTINGS, runCmdOf, claimLock, wideRoot, sandboxDenies, questionFolders, folderState, dirtyState, ANSWERS_SEEN, newAnswers, claudeDownIn, claudePause, noteClaudeDown, resetTime, PAUSE_FILE, startGap, isUrgent, urgentStop, urgentFirst, urgentUndo, urgentDone, urgentSweep, urgentState, licenceGate, stopRun, loadRunFiles, saveRunFiles, forgetRunFiles, withModel, routedModel, userWords, onShipping, waitingTask, namedBlocker, tildeNote, idleWaits };
+export { openRuns, runScope, runSpawn, notStarted, bouncedInARow, BOUNCE_MAX, previewMedia, PREVIEW_MEDIA, QLINES, finishedRuns, restarting, saysNoBrowser, BROWSER_NOTE, setupChore, SETUP_CHORE, lostAsks, noteLostAsks, handoffsSig, handBlocked, ensureRunnable, launcherOf, launchFault, opsWalls, walled, OPS_RO, OPS_OWN, OPS_HIDDEN, runOpen, namedRun, twinRunning, TWIN_WAIT, wholeLog, uiReview, onGoalAnswer, runOutcome, settleRecord, waitsOutside, triageSweep, runSection, autoStart, AUTO_MAX, AUTO_FOLDER_MAX, oneNeedEach, NOTHING_FOR_YOU, chaseReport, CHASED, UNMET, heldAsk, onCardGone, withOwnTools, escalation, grantCard, cardRules, cardIsPermission, runPhase, onRunEnd, isClaudeCmd, GUARD, tidyRule, tidyRules, tidySettings, pruneRuns, claudePlugins, idlePlugins, runSettings, archiveAnswers, allAnswers, answersDigest, ANSWERS_ARCHIVE, ANSWERS_KEEP, runsTick, RUN_START, HANG_MIN, noteBlocked, userAnswers, CONTINUED_FILE, onAnswered, CHANGES, toKnownHost, continueLanes, autoPick, autoDecide, FACTS, factsOf, knownRun, withStream, workOf, HANDOFFS, HANDOFF_PROMPT, QUESTIONS_MAX, OPTIONS_SHOWN, IDEAS_SHOWN, shSingle, CLAUDE_CMD, ORCA_CLAUDE_CMD, handoffCmd, setHandoffCmd, grantAgent, grantRule, allowTool, claudeConnectors, withConnectors, linkedConnectors, connectorsLine, connectorsInfo, linkReach, fillHandoff, runHandoff, nothingToDo, whereOf, whereLine, whereAnswer, askTask, PARKED_NOTE, parkedPaths, isParked, parkLane, parkedOnPurpose, agentMissing, blockedAgain, runningHandoff, loadRuns, earlierRuns, namedFiles, unchangedStep, waitingFor, offLimits, startWaiting, noteUntracked, untrackedBefore, forgetUntracked, writeTasks, droppedTasks, releaseHeldTasks, startHeldTasks, detectHandoffs, pickAgent, findOrcaCli, orcaHandoffCmd, migrateOrcaCmd, migrateClaudeCmd, track, agentChanges, parseQuestions, suggestionTarget, skipIdea, routeIdeas, agentQuestions, answerQuestions, agentsList, agentsNow, forgetAgents, AGENTS_KEEP, needsOf, settleNeeds, closeAsk, closedAsk, sameSubject, NEEDS_FOR, readLastWords, readNeeds, parseRead, READ_FILE, autoAllow, autoAllowSweep, allowlistInWork, installAllowlist, inWork, withScope, withTrust, sandboxFor, sandboxLifts, sandboxEnv, sandboxNeeds, sandboxState, sandboxWrites, SANDBOX_DIR, resumeFor, noteSession, tooLong, carryOn, RESUME_CTX, CARRY_PROMPT, trustFull, GUARD_SETTINGS, runCmdOf, claimLock, wideRoot, sandboxDenies, questionFolders, folderState, dirtyState, ANSWERS_SEEN, newAnswers, claudeDownIn, claudePause, noteClaudeDown, resetTime, PAUSE_FILE, startGap, isUrgent, urgentStop, urgentFirst, urgentUndo, urgentDone, urgentSweep, urgentState, licenceGate, stopRun, loadRunFiles, saveRunFiles, forgetRunFiles, withModel, routedModel, userWords, onShipping, waitingTask, namedBlocker, tildeNote, idleWaits };
