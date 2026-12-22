@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { judgeChrome, judgeConnector, CONNECTOR_SENDS, seen as seenChrome, openTabs, signInNotNeeded, actAsk, SETTING, PREFIX as CHROME } from "./chromegate.mjs";
 import { judgePush } from "./pushgate.mjs";
 import { holdsMerge, slugOf, folderSlug, isUiWork } from "./design.mjs";
+import { restartsApp, inlineScripts } from "./apprun.mjs";
 import { judgePhone, letGo as phoneLetGo, phoneAsked } from "./phonegate.mjs";
 
 // A read the membrane stops: what to do instead, never "ask the user" (a run handed the user a
@@ -52,7 +53,7 @@ const PLAIN = /^(~|\$HOME|\$\{HOME\})?[\w.@+\/-]+$/;
 // these could set Go on its own held send or push, or say a tab is on a site it may act on (review of the
 // 20 Oct 2026 run). And which sites it refused acting on: a yes to switching one on turns it on. And the
 // phone's: its held launches and which run has it (phonegate.mjs).
-const OWN = ["config.json", "licence-revoked.json", "secrets.json", "chrome-holds.json", "chrome-tabs.json", "chrome-sites.json", "push-holds.json", "phone-holds.json", "phone-lock.json"];
+const OWN = ["config.json", "licence-revoked.json", "secrets.json", "chrome-holds.json", "chrome-tabs.json", "chrome-sites.json", "push-holds.json", "phone-holds.json", "phone-lock.json", "reopen.json"]; // reopen.json: the reopen they pressed (reopen.mjs)
 const GATE_FILES = /(chrome-(holds|tabs|sites)|push-holds|phone-(holds|lock))\.json/; // named so they're never another project's
 // The user's customisations (overrides.mjs): only the app's change pipeline writes them, after its
 // checks, never an agent directly (it could write itself out of a rule there).
@@ -166,16 +167,9 @@ function dropsCommits(args, cwd) {
   } catch { return null; } // no repo, no such branch or commit: git says so itself
 }
 
-// Stopping or restarting the Symbiot app the run itself runs under (an ops run restarted its service to load a
-// new version on 22 Oct 2026, which killed the run halfway through the phone check and told no one).
-const SVC_STOP = /^(restart|stop|kill|try-restart|reload-or-restart|try-reload-or-restart|force-reload)$/;
-function restartsApp(w) {
-  const prog = w[0].split("/").pop(), args = w.slice(1);
-  if (prog === "systemctl") { const v = args.filter((a) => !a.startsWith("-")); return SVC_STOP.test(v[0] || "") && v.slice(1).some((u) => /symbiot/i.test(u)); }
-  if (/^(pkill|killall)$/.test(prog)) return args.filter((a) => !a.startsWith("-")).some((a) => /symbiot|index\.mjs/i.test(a));
-  if (prog === "kill") return /symbiot|agent\.pid/i.test(args.join(" "));
-  return false;
-}
+// Stopping, restarting or replacing the Symbiot app the run itself runs under, by any route (apprun.mjs): held, and
+// the run asks for a reopen on one card every run shares, whose button Symbiot answers itself (reopen.mjs).
+const RESTART_WHY = "that stops or restarts the Symbiot app this run is running under, which ends the run halfway and tells no one. Don't: say in .symbiot/QUESTIONS.md that the app needs reopening to load the new version (the heading exactly \"### Reopen Symbiot to load <version> {#reopen-app}\", or \"### Reopen Symbiot {#reopen-app}\" with no version to load, so every run that needs it shares one card; one option, \"🤖 Agent: I'll reopen Symbiot, then carry on\"), mark the item [~] with (waits on: Symbiot reopening to load <version>), and carry on with the rest. Once they press it Symbiot reopens itself, when open runs finish, and your item opens again: never do it yourself, even after their yes";
 
 // What ssh runs on the other machine is that machine's, not this one's: `ssh host 'a; sudo b'` was split at
 // the `;` inside the quotes, and the `sudo b` stopped as if it ran here, so every ops run on Steve's server
@@ -202,17 +196,19 @@ function flagValue(w, short, long) {
 function listOpenPrs(repo, cwd) {
   try { return JSON.parse(execFileSync("gh", ["pr", "list", ...(repo ? ["--repo", repo] : []), "--state", "open", "--limit", "20", "--json", "number,title,headRefName"], { cwd, encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] }) || "[]"); } catch { return []; }
 }
-function judgeBash(cmd, { cwd, home, branch, session = "", openPrs = null, prFiles = null }) {
+function judgeBash(cmd, { cwd, home, branch, session = "", openPrs = null, prFiles = null, app = null, inner = 0 }) {
   const c = withoutRemote(String(cmd || ""));
   // the user's phone over adb: an app opened on it waits for their yes, and one run uses it at a time (phonegate.mjs)
-  const ph = judgePhone(c, { session, cwd, home }); if (ph) return { ...ph, setting: true };
+  const ph = inner ? null : judgePhone(c, { session, cwd, home }); if (ph) return { ...ph, setting: true };
+  if (!inner && restartsApp(c, { app, cwd, home })) return { why: RESTART_WHY };
+  // what a `bash -c '…'` runs is judged as if it ran on its own
+  if (inner < 4) for (const x of inlineScripts(c)) { const r = judgeBash(x, { cwd, home, branch, session, openPrs, prFiles, app, inner: inner + 1 }); if (r) return r; }
   // each simple command on its own (a; b && c | d)
   for (const part of c.split(/&&|\|\||;|\n/)) {
     const s = part.trim(); if (!s) continue;
     const w = s.split(/\s+/);
     if (/^(sudo|su|doas)$/.test(w[0])) return { why: "sudo: only you run things as root" };
     if (!process.env.SYMBIOT_OWNER && s.includes(SELF) && changesSelf(s, { home, cwd })) return { why: "Symbiot doesn't edit its own code" };
-    if (restartsApp(w)) return { why: "that stops or restarts the Symbiot app this run is running under, which ends the run halfway and tells no one. Don't: say in .symbiot/QUESTIONS.md that the app needs reopening to load the new version (a ### heading in plain words, one option, \"🤖 Agent: I'll reopen Symbiot, then carry on\"), mark the item [~] waiting on that, and carry on with the rest" };
     if (/^(shutdown|reboot|poweroff|halt)$/.test(w[0])) return { why: "shutting the computer down is yours to do" };
     if (/^(mkfs(\.\w+)?|fdisk|parted|wipefs)$/.test(w[0]) || (/^dd$/.test(w[0]) && /\bof=\/dev\//.test(s))) return { why: "that writes a disk directly" };
     if (/^git$/.test(w[0]) || /^git\s/.test(s)) {
@@ -308,7 +304,7 @@ function needlessSignIn(text, home) {
   return { why: `this asks the user to sign in to ${n.host}, but it's signed in: a run's tab was on it signed in ${Math.max(1, Math.round((Date.now() - n.at) / 60000))} min ago and hasn't been on its sign-in page since. Don't ask them to sign in: open it in your own tab in their Chrome (navigate) and carry on, and if something else stops you, ask for what that names. If it lands on its sign-in page there, that's noted, and then the ask can go` };
 }
 const WRITES_TEXT = /(>|\btee\b|\bwrite|\bopen\(|<<|\bsed\s+-i|\breplace\()/; // a shell command that writes, not one that reads QUESTIONS.md
-function refusal(tool, input = {}, { cwd = process.cwd(), home = homedir(), branch, writes = null, session = "", openPrs = null, prFiles = null } = {}) {
+function refusal(tool, input = {}, { cwd = process.cwd(), home = homedir(), branch, writes = null, session = "", openPrs = null, prFiles = null, app = null } = {}) {
   const t = String(tool || "");
   if (t.startsWith(CHROME)) return judgeChrome(t, input, { session, home }); // the user's own Chrome: acting only where they allow it, sends and payments held for their Go (chromegate.mjs)
   if (CONNECTOR_SENDS.test(t)) return judgeConnector(t, input, { session, home }); // a connector that sends as them (mail, invites, shares): held for their Go too
@@ -317,7 +313,7 @@ function refusal(tool, input = {}, { cwd = process.cwd(), home = homedir(), bran
     try { phoneAsked(dirname(dirname(resolve(cwd, String(input.file_path)))), text, { home }); } catch {} // a phone-go card: the user's, shown at once (phonegate.mjs)
   }
   if (t === "Bash" && /QUESTIONS\.md/.test(String(input.command || "")) && WRITES_TEXT.test(String(input.command || ""))) { const r = needlessSignIn(input.command, home); if (r) return r; try { phoneAsked(cwd, input.command, { home }); } catch {} }
-  if (t === "Bash") return judgeBash(input.command, { cwd, home, session, openPrs, prFiles, branch: branch != null ? branch : currentBranch(cwd) });
+  if (t === "Bash") return judgeBash(input.command, { cwd, home, session, openPrs, prFiles, app, branch: branch != null ? branch : currentBranch(cwd) });
   const p = input.file_path || input.path || input.notebook_path;
   if (!p) return null;
   const abs = expand(p, home, cwd);

@@ -77,6 +77,8 @@
     "fonts",
     "mapknn.mjs",
     "guard.mjs",
+    "apprun.mjs",
+    "reopen.mjs",
     "chromegate.mjs",
     "pushgate.mjs",
     "phonegate.mjs",

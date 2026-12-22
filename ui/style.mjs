@@ -814,6 +814,11 @@ body.lq-light .rbackbar{background:rgba(246,248,251,.95);box-shadow:0 1px 0 rgba
 .aq .qopt{min-height:36px;padding:7px 16px;max-width:100%;text-align:left;white-space:normal;line-height:1.35;font-size:13px}
 .aq .qopt i{font-size:12px;opacity:.8}.aq .qopt .qrec{display:block;font-style:normal;font-size:11px;font-weight:400;opacity:.7;margin-top:1px}
 .aq .qopt:focus-visible,.aq .qsend:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.qwait{margin-top:8px;font-size:12.5px;line-height:1.5;color:var(--faint)}.qwait b{font-weight:600}.qwait ul{margin:4px 0 0;padding:0 0 0 18px}.qwait li{overflow-wrap:anywhere}
+.qrsay{margin-top:12px;font-size:13px;color:var(--bone)}.qrerr,.qrsay.err{margin-top:8px;font-size:13px;color:#F28B82}body.lq-light .qrsay{color:inherit}body.lq-light .qrerr,body.lq-light .qrsay.err{color:#B3261E}
+.qnot{all:unset;box-sizing:border-box;cursor:pointer;color:var(--faint);font-size:13px;padding:8px 12px;border-radius:8px}.qnot:hover{text-decoration:underline}.qnot:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+@media (max-width:520px){.qnot{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px}}
+.aq .qown.hidden{display:none}
 .aq .qown{display:flex;gap:8px;align-items:center;margin-top:8px}
 .aq .qown .qother{flex:1;min-width:0;margin-top:0}
 .aq .qown .qsend{flex:none;padding:7px 14px;font-size:13px}

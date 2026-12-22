@@ -13,6 +13,14 @@ function nQs(a){return (a.ask&&a.ask.questions)?a.ask.questions.length:0;}
 var DONEOPT=/^(done|did (it|both|that)|i('ve| have)? (did|done|tried)|tried it|it (worked|works|clicked|looks|landed|opened)|looks right)([^a-z]|$)/i;
 function relHtml(rl){return "<div class='qrel"+(rl.waiting?" wait":"")+"'>Needs "+esc(rl.name+" "+rl.needs)+" &middot; installed: "+esc(rl.installed||'none')+" &middot; on npm: "+esc(rl.npm||'unknown')+
 (rl.waiting==='npm'?" &middot; not published yet, so this can't be done yet":rl.waiting==='install'?" &middot; "+(rl.name==='symbiot'?"update Symbiot first":"install it first"):"")+"</div>";}
+// The card every run's ask to reopen Symbiot shares (reopen.mjs): what waits on it, and where the reopen stands.
+// Its button is Symbiot's own; pressed, the card stays until Symbiot is back. LASTREOPEN: one is on its way, so the
+// page says it if Symbiot never answers again (reopenLost, asked by the heartbeat).
+var LASTREOPEN=0;
+var NOTNOW='It stays here until you reopen Symbiot. The rest of the work carries on.';
+function reopenHtml(r){if(!r)return '';if(r.said&&!LASTREOPEN)LASTREOPEN=Date.now();var w=r.waits||[],n=w.slice(0,5);
+return (n.length?"<div class='qwait'><b>Waiting on this</b><ul>"+n.map(function(x){return "<li>"+esc(x.text)+" <span>("+esc(x.lane)+")</span></li>";}).join('')+(w.length>5?"<li>and "+(w.length-5)+" more</li>":"")+"</ul></div>":"")+(r.failed&&!r.said?"<div class='qrerr' role='alert'>"+esc(r.failed)+"</div>":"");}
+function reopenLost(down){if(!LASTREOPEN||!down||Date.now()-down<120000)return;document.querySelectorAll('.qrsay').forEach(function(e){e.classList.add('err');e.textContent="Symbiot didn't come back after reopening. Open it from the menu.";});}
 function askHtml(a){var k=a.ask;if(!k)return '';var qs=k.questions||[],ss=k.suggestions||[],aw=k.away||[];if(!qs.length&&!ss.length&&!aw.length)return '';
 var h="<div class='aq' data-id='"+esc(a.id)+"'>";
 // "recommended" is a sub-line under the option, as on Home's card, not "(recommended)" inline (UI review, 27 Oct 2026).
@@ -21,9 +29,10 @@ var h="<div class='aq' data-id='"+esc(a.id)+"'>";
 // option press picks it, and the block's Send answers sends them together, so no run starts on half.
 var one=qs.length===1;
 if(qs.length){h+="<h4><i class=ic-ask></i> "+qs.length+" question"+(qs.length>1?"s":"")+" for you</h4>";
-qs.forEach(function(q,i){var rl=q.release;h+="<div class='q' data-i='"+i+"'>"+(q.task?"<div class='qfor' title='"+escQ(q.task)+"'>for: "+esc(q.task)+"</div>":"")+"<div class='qt'>"+esc(q.shown||q.q)+"</div>"+(q.preview?pvHtml(a,q,i):q.context?"<div class='qc'>"+codeText(q.context)+"</div>":"")+(rl?relHtml(rl):"")+qTalkHtml(q,a);
+qs.forEach(function(q,i){var rl=q.release;h+="<div class='q' data-i='"+i+"'>"+(q.task?"<div class='qfor' title='"+escQ(q.task)+"'>for: "+esc(q.task)+"</div>":"")+"<div class='qt'>"+esc(q.shown||q.q)+"</div>"+(q.preview?pvHtml(a,q,i):q.context?"<div class='qc'>"+codeText(q.context)+"</div>":"")+(rl?relHtml(rl):"")+reopenHtml(q.reopen)+qTalkHtml(q,a);
 // a Go card (plain.mjs goCard): the hold's own line, where and what will be pressed, and its money, above its two buttons
 if(q.go&&q.go.line){var gi=q.go.line.indexOf(': ');h+="<div class='qgo'>"+(gi>0?"<b>"+esc(q.go.line.slice(0,gi))+"</b>: "+esc(q.go.line.slice(gi+2)):esc(q.go.line))+"</div>"+(q.go.money&&String(q.context||'').indexOf(q.go.money)<0?"<div class='qmoney'>"+esc(q.go.money)+"</div>":"");}
+if(q.reopen){h+=(q.reopen.said?"<div class='qrsay' role='status'>"+esc(q.reopen.said)+"</div>":"<div class='qopts'><button type='button' class='qopt act' data-j='0'>Reopen Symbiot now</button><button type='button' class='qnot'>Not now</button></div>")+"<div class='qown hidden'><input class='qother' aria-label='your answer'></div></div>";return;}
 var os=q.options||[];if(os.length)h+="<div class='qopts' role='group' aria-label='answers to choose from'>"+os.map(function(o,j){var off=rl&&rl.waiting&&DONEOPT.test(o);return "<button type='button' class='qopt "+(one&&!j?"act":"ghost")+"' data-j='"+j+"'"+(off?" disabled":"")+(one?"":" aria-pressed='false'")+">"+whoHtml(String((q.labels&&q.labels[j])||o).replace(/[ ]*[(]recommended[)][ ]*$/i,''))+(/[(]recommended[)][ ]*$/i.test(o)?"<i class='qrec'>recommended</i>":"")+(off?" <i>(once "+esc(rl.name+" "+rl.needs)+" is installed)</i>":"")+"</button>";}).join('')+(q.preview&&q.preview.ask?"<button type='button' class='qopt ghost qaskpv'>Ask for the preview</button>":"")+"</div>";
 h+="<div class='qown'><input class='qother' aria-label='"+(q.go?"tell the agent something: it won&#39;t count as a Go":os.length?"or answer in your own words":"your answer")+"' placeholder='"+(q.go?"or tell the agent something":os.length?"or answer in your own words":"your answer")+"'>"+(one?"<button type='button' class='ghost qsend' title='saves your answer and hands the work back to its agent'>Send answer</button>":"")+"</div></div>";});
 if(!one)h+="<div class='row'><button class='act qsend' title='save the answers and hand the repo back to your agent'>Send answers &amp; continue</button><button class='ghost qsave' title='save the answers for the next run'>Save only</button></div>";}
@@ -117,14 +126,16 @@ if(!r||r.error){failed((r&&r.error)||'failed');return;}
 ans.forEach(function(x){var k=a.path+'|'+x.q;delete QDRAFT[k];bdSet(k,'');if(!r.talk){delete DESKTALK[k];delete DESKSAY[k];}}); // sent: its drafts go (and, answered, its talk)
 // and its box empties, the one pressed and any drawn again since, or the redraw keeps the sent words as a new draft
 box.querySelectorAll('input.qother').forEach(function(i){i.value='';});deskBoxes(ans.map(function(x){return {k:a.path+'|'+x.q};}),function(i){i.value='';});
+if(r.reopen){box.querySelectorAll('button').forEach(function(b){b.disabled=false;});LASTREOPEN=Date.now();say(r.said);loadAgents();if(current==='asks')loadAsks();return;}
 if(r.talk){box.querySelectorAll('button').forEach(function(b){b.disabled=false;});var tq=a.ask.questions.filter(function(q){return a.path+'|'+q.q===qk;})[0];if(tq)tq.talk=r.talk;deskTalk(qk,r.talk,a.name);say("The question stays open: answer it when you're ready.");return;}
 page.innerHTML="<div class='note ok'>&#10003; Saved "+r.saved+" answer"+(r.saved>1?"s":"")+" for <b>"+esc(a.name)+"</b> in .symbiot/ANSWERS.md"+(r.rerun?" &middot; your agent is picking them up now.":".")+(r.yours&&r.yours.length?"<div class='err'><i class=ic-person></i> Still yours to do: "+esc(r.yours.join(' '))+"</div>":"")+(r.note?"<div class='muted'>"+esc(r.note)+"</div>":"")+"</div>";box.querySelectorAll('.qopt.on').forEach(function(b){pickOpt(b,false);});loadAgents();if(current==='asks')loadAsks();}).catch(function(e){failed(String((e&&e.message)||e));});}
 var s1=box.querySelector('.qsend'),s2=box.querySelector('.qsave');
 if(s1)s1.addEventListener('click',function(){send(true);});if(s2)s2.addEventListener('click',function(){send(false);});
 wirePreview(box,a);
+box.querySelectorAll('.qnot').forEach(function(b){b.addEventListener('click',function(){deskSay(qKeyOf(b.closest('.q')),NOTNOW);});});
 box.querySelectorAll('.qopt').forEach(function(btn){btn.addEventListener('click',function(){var qe=btn.closest('.q'),q=a.ask.questions[+qe.getAttribute('data-i')];if(!q)return;
 if(btn.classList.contains('qaskpv')){pickOpt(btn,true);send(true,[{q:q.q,a:q.preview.ask}]);return;}
-if(!btn.hasAttribute('aria-pressed')){pickOpt(btn,true);send(true,[{q:q.q,a:q.options[+btn.getAttribute('data-j')]}]);return;}
+if(!btn.hasAttribute('aria-pressed')||q.reopen){pickOpt(btn,true);send(true,[{q:q.q,a:q.options[+btn.getAttribute('data-j')]}]);return;}
 var on=!btn.classList.contains('on');qe.querySelectorAll('.qopt').forEach(function(b){pickOpt(b,on&&b===btn);});});});
 // Enter in a typed answer sends it, as the button beside it does
 box.querySelectorAll('.qown .qother').forEach(function(inp){inp.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&!ev.isComposing&&s1&&a.ask.questions.length===1&&inp.value.trim()){ev.preventDefault();send(true);}});});

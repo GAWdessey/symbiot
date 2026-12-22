@@ -577,7 +577,7 @@ function homeState({ now = Date.now(), fresh = false, deps = {}, tick = false } 
     const ctx = plain(pa.context != null ? pa.context : q.context || "", 280), why = ctx ? { why: ctx } : {};
     const sh = sharedTo(a.path), shared = sh && (a.status === "running" || Date.parse(sh.at) > (a.startedAt || 0)) ? { shared: sh } : {}; // and not once it has asked again since
     you.push({ kind: "ask", id: "ask:" + a.path, path: a.path, repo, ...shared, name: repo ? named(lane ? map[lane] : a.path, repo) : plain(String(a.name || "an agent").replace(/^Agent:\s*/, "").replace(/^New job:\s*/i, ""), 60), // the card's header is narrow: no "New job:" in it
-      title: `${a.name} asks`, sub: String(pa.q || q.q || "").slice(0, 90), ...(q.id ? { qid: q.id } : {}), ...(q.task ? { task: q.task } : {}), ...(q.talk ? { talk: q.talk } : {}), ...pa, ...why, options: opts, ...(pa.go ? { rec: 0 } : {}), ...closed, ...(qs.length > 1 ? { more: qs.length - 1 } : {}), ...signInCard([q.q, ...opts]), ...reportLink(q.report), shape: "agents" });
+      title: `${a.name} asks`, sub: String(pa.q || q.q || "").slice(0, 90), ...(q.id ? { qid: q.id } : {}), ...(q.task ? { task: q.task } : {}), ...(q.talk ? { talk: q.talk } : {}), ...pa, ...why, options: opts, ...(pa.go ? { rec: 0 } : {}), ...closed, ...(q.reopen ? { reopen: q.reopen, q: q.shown, raw: q.q } : {}), ...(qs.length > 1 ? { more: qs.length - 1 } : {}), ...signInCard([q.q, ...opts]), ...reportLink(q.report), shape: "agents" });
   }
   // What stopped and can't go on without you, as a question too: a handover that
   // couldn't start (lanes.mjs stuckHandovers: "Allow this run access to ~/Company?"),
@@ -1392,7 +1392,7 @@ function workSceneNow({ deps = {}, full = false } = {}) {
     }
     // Agent runs are one card for many unrelated jobs: each question says which job it's for
     const job = l === RUNS_LANE ? plain(String(a.name || "").replace(/^Agent:\s*/, "").replace(/^New job:\s*/i, ""), 90) : "";
-    for (const q of qs) { p.qs = p.qs || []; const c = { q: q.shown || q.q, ...(q.shown ? { raw: q.q } : {}), ...(q.task || job ? { task: q.task || job } : {}), ...(q.talk ? { talk: q.talk } : {}), options: (q.options || []).slice(0, 3), ...(q.labels ? { labels: q.labels } : {}), path: a.path, ...signInCard([q.q, ...(q.options || []).slice(0, 3)]), ...reportLink(q.report) }; if (gone[cardKey(c)] || !dropBlank([{ kind: "ask", ...c }], AG).length) { p.asks = Math.max(0, p.asks - 1); continue; } if (p.qs.length < 3) p.qs.push(c); } // one dismissed (dismissCard) stays off the relay too
+    for (const q of qs) { p.qs = p.qs || []; const c = { q: q.shown || q.q, ...(q.shown ? { raw: q.q } : {}), ...(q.task || job ? { task: q.task || job } : {}), ...(q.talk ? { talk: q.talk } : {}), options: (q.options || []).slice(0, 3), ...(q.labels ? { labels: q.labels } : {}), ...(q.reopen ? { reopen: q.reopen, why: q.context } : {}), path: a.path, ...signInCard([q.q, ...(q.options || []).slice(0, 3)]), ...reportLink(q.report) }; if (gone[cardKey(c)] || !dropBlank([{ kind: "ask", ...c }], AG).length) { p.asks = Math.max(0, p.asks - 1); continue; } if (p.qs.length < 3) p.qs.push(c); } // one dismissed (dismissCard) stays off the relay too
     // an idea for another lane is on that lane's sheet, and here just "2 ideas sent to symbiot" (agents.mjs routeIdeas)
     for (const s of ideas.concat(away.filter((s) => !s.delivered))) {
       const there = s.other || s.delivered === false ? at(s.repo) : p;
