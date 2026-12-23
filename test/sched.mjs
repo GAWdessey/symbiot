@@ -36,7 +36,8 @@ try {
   const now = Date.now() + 120000; // a little ahead: the pause it makes must still hold when runHandoff reads the clock
   const lim = a.claudeDownIn("You've hit your session limit · resets 8:50am (Africa/Johannesburg)", now);
   ok("a session limit is read, with when it resets", lim && lim.kind === "limit" && lim.resets === "8:50am" && new Date(lim.until).getHours() === 8 && new Date(lim.until).getMinutes() === 51, lim);
-  ok("a reset time already past today is tomorrow's", a.resetTime("3am", now) > now && new Date(a.resetTime("3am", now)).getDate() === new Date(now).getDate() + 1, a.resetTime("3am", now));
+  const noon = new Date(2026, 11, 23, 12).getTime(); // a set time of day: run between midnight and 3am, 3am wasn't past yet
+  ok("a reset time already past today is tomorrow's", a.resetTime("3am", noon) > noon && new Date(a.resetTime("3am", noon)).getDate() === 24, a.resetTime("3am", noon));
   ok("an unreadable reset time falls back to an hour", a.claudeDownIn("session limit · resets soon", now).until === now + 3600000, a.claudeDownIn("session limit · resets soon", now));
   ok("an expired sign-in is read", (a.claudeDownIn("Failed to authenticate: OAuth session expired and could not be refreshed") || {}).kind === "auth");
   ok("two runs refreshing one token is read", (a.claudeDownIn("Failed to refresh OAuth token: another Claude Code process is refreshing") || {}).kind === "refresh");

@@ -57,7 +57,7 @@ try {
   rmSync(HOME, { recursive: true, force: true });
 }
 {
-  const { finishedState } = await import("../home.mjs"), t = Date.now();
+  const { finishedState } = await import("../home.mjs"), t = new Date().setHours(12, 0, 0, 0); // noon: just after midnight, an hour ago was yesterday
   const f = finishedState({ now: t, list: [
     { name: "Robin", status: "done", endedAt: t - 3600e3, exitCode: 0, tail: "Pulled and installed;\n  version is 0.63.11.", changed: ["a", "b"], ask: { questions: [{ q: "Which npm account?" }] } },
     { name: "Old", status: "done", endedAt: t - 3 * 864e5, exitCode: 0, tail: "x" },

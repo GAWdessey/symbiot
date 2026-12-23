@@ -116,6 +116,7 @@ try {
     await sleep(800); await placed("signed out");
     if (phone) { const o = await js("(function(){var e=document.getElementById('lqcore'),b=e.getBoundingClientRect(),n=document.getElementById('lqnext').getBoundingClientRect();return{t:e.textContent,o:getComputedStyle(e).opacity,l:b.left,r:b.right,top:b.top,need:n.bottom,w:b.width,h:b.height};})()"); ok("signed out: the orb in the middle says how many need you", o && /^\d+ needs? you$/.test(o.t) && o.h < 40 && +o.o > 0.5 && o.w < 100 && o.l > 0 && o.r < 390, o); } await shot(size + "-3-signed-out");
     if (phone) { await js("lqPool('board')"); await sleep(800); await placed("signed out, a page open"); await shot("phone-3b-page-open"); await js("lqSink()"); await sleep(1200);
+      await js("lqWork()"); await sleep(1200); await placed("signed out, the Workdesk"); const g = await js("document.getElementById('lqback').getBoundingClientRect().top-document.getElementById('status').getBoundingClientRect().bottom"); ok("signed out, the Workdesk: its Home button sits clear of the line (8 px or more)", g >= 8, g); await shot("phone-3d-workdesk"); await js("lqHome()"); await sleep(1200);
       // readable in each look: the words' contrast on the ground behind them (AA, 4.5:1)
       for (const look of ["glass", "pearl", "ferro"]) { await js(`document.querySelector('#lqlook [data-look=${look}]').click()`); await sleep(1500);
         const c = await js(`(function(){var n=function(v){return(v.match(/[\\d.]+/g)||[]).map(Number);},L=function(a){var f=a.slice(0,3).map(function(x){x/=255;return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4);});return 0.2126*f[0]+0.7152*f[1]+0.0722*f[2];},e=document.getElementById('status'),g=n(getComputedStyle(document.getElementById('liquid')).backgroundColor),cs=getComputedStyle(e),t=n(cs.backgroundColor),al=t.length>3?t[3]:1,bg=[0,1,2].map(function(i){return t[i]*al+g[i]*(1-al);}),a=L(n(cs.color)),b=L(bg);return Math.round((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)*10)/10;})()`);
@@ -144,6 +145,9 @@ try {
   const w = await watch(() => false, 10000);
   ok("no line, from opening on", w.seen.length && !w.seen.some((l) => l.text || l.page), w.seen);
   ok("…and no room kept for one", (await js("document.body.classList.contains('lq-ailine')")) === false);
+  await sleep(2000);
+  const calm = await js("(function(){var e=document.getElementById('lqcore'),b=e.getBoundingClientRect(),hit=[].slice.call(document.querySelectorAll('#lqgroups button')).filter(function(x){var g=x.getBoundingClientRect();return g.width&&getComputedStyle(x).opacity>0.1&&g.left<b.right&&g.right>b.left&&g.top<b.bottom&&g.bottom>b.top}).map(function(x){return x.textContent});return{t:e.textContent,o:+getComputedStyle(e).opacity,w:b.width,h:b.height,hit:hit,groups:document.querySelectorAll('#lqgroups button').length};})()");
+  ok("nothing waiting: the orb says so, over no heading", calm && calm.t === "Nothing needs you" && calm.o > 0.5 && calm.groups > 0 && !calm.hit.length && calm.w < 100, calm);
   await shot("phone-5-paired");
   }
 } catch (e) { ok("the run went through", false, String((e && e.stack) || e)); }
