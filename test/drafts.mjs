@@ -26,7 +26,7 @@ const tokenIn = (home) => { for (const f of ["secrets.json", "config.json"]) try
 const HOME = realpathSync(mkdtempSync(join(tmpdir(), "symbiot-drafts-"))), CFG = join(HOME, ".config", "symbiot"), now = Date.now();
 mkdirSync(CFG, { recursive: true });
 const VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
-writeFileSync(join(CFG, "config.json"), JSON.stringify({ lastSeenVersion: VERSION, agentCmd: 'claude -p "{prompt}"' }));
+writeFileSync(join(CFG, "config.json"), JSON.stringify({ seenVersion: VERSION, agentCmd: 'claude -p "{prompt}"' }));
 // two agents that ask you something: their questions are blobs on Home
 const asker = (id, name, q, live) => {
   const p = join(CFG, "drafts", id); mkdirSync(join(p, ".symbiot"), { recursive: true });

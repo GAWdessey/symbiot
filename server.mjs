@@ -56,7 +56,7 @@ import { adaptState, noteUse } from "./adapt.mjs";
 import { settleDone } from "./proof.mjs";
 import { writeCards, loadCardText, keyOf as cardKeyOf } from "./needs.mjs";
 import { shoot } from "./design.mjs";
-import { updateAsk, cardTalk, cardFor, dismissCard, reportIdeasAdd, reportIdeasDismiss, reportAsk, reportDraftAnswer, homeState, homeTick, homeAsk, homeAnswer, homeNext, workScene, forgetWork, workGo, workTick, firstSteps, marketingState, marketingGo, marketingDraftAnswer, marketingTask, moveToMarketing, onboarding, setOnboarding, startOnboarding, phoneSetupFirst, loadDismissed } from "./home.mjs";
+import { updateAsk, cardTalk, cardFor, dismissCard, reportIdeasAdd, reportIdeasDismiss, reportAsk, reportDraftAnswer, homeState, homeTick, homeAsk, homeAnswer, homeNext, workScene, forgetWork, workGo, workTick, firstSteps, marketingState, marketingGo, marketingDraftAnswer, marketingTask, moveToMarketing, onboarding, setOnboarding, startOnboarding, phoneSetupFirst, pairedPhone, loadDismissed } from "./home.mjs";
 import { marketingOverview } from "./mkoverview.mjs";
 import { MARKETING_DIR, MARKETING, productNames, draftPreview, laneMedia, displayName, setDraftMedia } from "./marketing.mjs";
 import { trays, trayMedia, setBlur, addBlur, removeBlur, setReviewed, renderCapture } from "./tray.mjs";
@@ -527,7 +527,7 @@ async function startApp({ bin, since = 7, all = false, c = PLAIN_COLOURS } = {})
       if (tok !== TOKEN) { res.writeHead(403); res.end("forbidden"); return; }
     }
     try {
-      if (u.pathname === "/api/status") { const r = resolveProvider(); return json(res, r ? { connected: true, provider: r.provider, line: `${PROVIDERS[r.provider].label}${r.model ? " · " + r.model : ""}` } : { connected: false, ...(claudeChecking() ? { checking: true } : {}) }); } // checking: Claude's sign-in check had no clear answer yet (after a boot), so not "No AI connected"
+      if (u.pathname === "/api/status") { const r = resolveProvider(); return json(res, r ? { connected: true, provider: r.provider, line: `${PROVIDERS[r.provider].label}${r.model ? " · " + r.model : ""}` } : { connected: false, ...(claudeChecking() ? { checking: true } : {}), ...(pairedPhone() ? { paired: true } : {}) }); } // checking: Claude's sign-in check had no clear answer yet (after a boot), so not "No AI connected"
       if (u.pathname === "/api/quota") { let paths = []; try { paths = Object.values(laneMap() || {}); } catch {} return json(res, quotaState({ providers: PROVIDERS, current: resolveProvider(), paths })); } // the AI usage meter (quota.mjs)
       if (u.pathname === "/api/map") return json(res, await mapNow({ fresh: u.searchParams.get("fresh") === "1" })); // local git only — no AI key needed; the last Map at once, Rescan (fresh=1) waits for a new one
       if (u.pathname === "/api/scan") return json(res, { active: SCAN.active, phase: SCAN.phase, done: SCAN.done, total: SCAN.total, item: SCAN.item, elapsed: SCAN.startedAt ? Date.now() - SCAN.startedAt : 0, timeout: SCAN_TIMEOUT_MS, partial: SCAN.partial });

@@ -52,6 +52,7 @@ body.lq-light.lq-solid .lqd,body.lq-light.lq-solid .lqglass{background:#FFFFFF}
 body.lq-touch .lqd .lt{min-height:48px}
 body.lq-keys .lqd:focus{outline:2px solid currentColor;outline-offset:3px}
 #lqcore{position:absolute;left:0;top:0;padding:4px 8px;border:0;border-radius:12px;background:transparent;color:#F3F0EA;font:600 16px/1.25 var(--sans);letter-spacing:-.01em;text-align:center;cursor:pointer;transition:opacity .6s ease;white-space:normal;text-wrap:balance}
+#lqcore.few{font-size:14px;padding:4px;white-space:nowrap}body.lq-look-pearl #lqcore.few.in{padding:6px 8px}
 body.lq-light #lqcore{color:#151A21}
 /* Pearl's sphere is a mirror, bright over its horizon and dark under it, so its words sit on a soft pearl plate that reads on both */
 body.lq-look-pearl #lqcore.in{padding:10px 18px;border-radius:50%;background:radial-gradient(closest-side,rgba(250,250,248,.9) 0%,rgba(250,250,248,.78) 55%,rgba(250,250,248,0) 100%);text-shadow:0 0 1px #fff,0 0 8px rgba(255,255,255,.9)}
@@ -119,8 +120,16 @@ body.lq-light #lqlook{background:rgba(21,26,33,.05);border-color:rgba(21,26,33,.
 body.lq-light #lqlook button{color:#5A6470}
 body.lq-light #lqlook button[aria-checked='true']{background:#151A21;color:#FFFFFF}
 body.lq-touch #lqlook button{min-height:40px}
-/* a phone's width: the version and the three looks on one line, none cut off. The name and the status line went past the screen's edge there (the status, wrapped, made the header 116px tall), and what the status says is on Home. Low GPU goes too: it ran off the edge, under an open panel's Close (15 Oct 2026) */
-@media (max-width:520px){body.lq-liquid header .brand,body.lq-liquid header .status,body.lq-liquid #lqlow,body.lq-liquid header .ver{display:none}body.lq-liquid #lqlook{margin-left:6px}#lqlook button{padding:0 8px;font-size:12px}}
+/* a phone's width: the version and the three looks on one line, none cut off. The name went past the screen's edge there, and so did the status line, which has a row of its own under them now: hidden, a phone never said no AI was connected (22 Dec 2026). Low GPU goes too: it ran off the edge, under an open panel's Close (15 Oct 2026) */
+@media (max-width:520px){body.lq-liquid header .brand,body.lq-liquid #lqlow,body.lq-liquid header .ver{display:none}body.lq-liquid #lqlook{margin-left:6px}#lqlook button{padding:0 8px;font-size:12px}
+body.lq-liquid header .status:not(.hidden){position:fixed;left:16px;right:16px;top:62px;display:flex;align-items:center;justify-content:center;max-width:none;min-height:44px;margin:0;padding:4px 14px;border-radius:14px;font-size:14px;line-height:1.3;text-align:center;text-wrap:balance}
+body.lq-liquid header .status.urgent{border:1px solid currentColor;background:rgba(242,165,65,.1)}
+body.lq-liquid.lq-ailine:not(.lq-away) #liquid{border-top:56px solid transparent}body.lq-liquid.lq-ailine #lq{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 72px);mask-image:linear-gradient(to bottom,transparent,#000 72px)} /* the scene starts lower, and fades into the same ground with no edge */
+body.lq-liquid.lq-ailine.lq-pooled main{top:120px}
+body.lq-liquid.lq-ailine .whatsnew.show{top:120px}
+body.lq-liquid.lq-ailine #appbar.updatebar.show{top:120px}
+body.lq-liquid.lq-ailine #lqupd{top:116px}
+body.lq-liquid.lq-ailine #lqupd .lqupl{top:152px}}
 body.lq-liquid header .brand{letter-spacing:.38em;font-weight:500;text-transform:uppercase}
 body.lq-liquid main{display:none}
 body.lq-liquid.lq-pooled main{display:block;position:fixed;top:64px;left:max(12px,4vw);right:max(12px,4vw);bottom:88px;z-index:5;border-radius:24px;background:var(--ink);border:1px solid rgba(220,228,240,.25);box-shadow:0 30px 80px -30px rgba(0,0,0,.8)}
