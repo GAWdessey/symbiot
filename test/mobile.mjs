@@ -24,7 +24,7 @@ const HOME = realpathSync(mkdtempSync(join(tmpdir(), "symbiot-mobile-"))), CFG =
 mkdirSync(CFG, { recursive: true });
 const tokenIn = (home) => { for (const f of ["secrets.json", "config.json"]) try { const t = JSON.parse(readFileSync(join(home, ".config", "symbiot", f), "utf8")).appToken; if (t) return t; } catch {} return ""; }; // the address is printed without its token now (15 Oct 2026)
 const VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
-writeFileSync(join(CFG, "config.json"), JSON.stringify({ lastSeenVersion: VERSION, agentCmd: 'claude -p "{prompt}"' }));
+writeFileSync(join(CFG, "config.json"), JSON.stringify({ seenVersion: VERSION, agentCmd: 'claude -p "{prompt}"' }));
 
 const app = spawn(process.execPath, [join(ROOT, "index.mjs"), "app"], { env: { ...sandboxEnv(HOME, process.env, 21000 + (process.pid % 3000)), SYMBIOT_NO_OPEN: "1" }, stdio: ["ignore", "pipe", "pipe"] });
 let chrome = null;

@@ -7,6 +7,8 @@ What each Symbiot release brought, newest first. When Approve bumps the version,
 - **Closed the other ways a run could restart Symbiot under itself:** through its own quit and update buttons, by its port or process, inside `bash -c`, or by reinstalling it. Each now asks you to reopen instead.
 - **One card to reopen Symbiot, however many runs need it:** it lists what waits on it, and **Reopen Symbiot now** is done by Symbiot itself, once open runs finish. When it's back, what waited is open again and carries on.
 - **Symbiot no longer starts work on its own that a project's list already has**: when its next idea is a job already waiting on something, or already done, in other words or by the same PR, no agent run is spent on it. A fault that comes back still starts one.
+- **"No AI connected" shows on a phone too**: at a phone's width the line was hidden, so nothing at the top said Symbiot couldn't work. It now has a row of its own under the header, on Home and over any open page, and a tap opens the place to connect one. "Checking your Claude sign-in…" shows there as well. A phone paired with your computer uses the computer's AI, so it gets no such line.
+- **The orb in the middle of a phone's Home says how many things need you**, where it was blank. With nothing waiting it says so, where those words used to sit over a group's heading.
 
 ## 0.94.14 — 2026-12-09
 
